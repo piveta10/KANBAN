@@ -8,8 +8,8 @@ import {
   LoginForm,
   PasswordChangeForm,
   ReviewForm,
-  UserEditForm,
-  VehicleAdminForm,
+  UserDirectory,
+  VehicleDirectory,
 } from "./forms";
 import {
   getCurrentUser,
@@ -316,14 +316,10 @@ async function AdminPanel({
           <section className="card">
             <h2>Motoristas e estagiários</h2>
             <p className="hint">Edite nome, Fibra e unidades vinculadas. Para recuperar acesso, redefina a senha para a Fibra; a pessoa deverá criar uma nova senha no próximo login.</p>
-            {accountList
-              .filter((account) => account.role !== "admin")
-              .map((account) => (
-                <UserEditForm key={account.id} user={account} units={unitList} />
-              ))}
-            {accountList.filter((account) => account.role !== "admin").length === 0 && (
-              <p className="muted">Nenhum motorista ou estagiário cadastrado.</p>
-            )}
+            <UserDirectory
+              users={accountList.filter((account) => account.role !== "admin")}
+              units={unitList}
+            />
           </section>
         </>
       )}
@@ -331,11 +327,8 @@ async function AdminPanel({
         <>
           <CreateVehicleForm units={unitList} />
           <section className="card">
-            <h2>Gerenciar VTRs</h2>
-            {fleet.map((vehicle) => (
-              <VehicleAdminForm key={vehicle.id} vehicle={vehicle} units={unitList} />
-            ))}
-            {fleet.length === 0 && <p className="muted">Nenhuma VTR cadastrada. Adicione a frota de teste acima.</p>}
+            <h2>VTRs cadastradas</h2>
+            <VehicleDirectory vehicles={fleet} units={unitList} />
           </section>
         </>
       )}

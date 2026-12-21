@@ -395,7 +395,7 @@ export async function createVehicleAction(
   if (existing) errorRedirect("admin", "vehicle-name-in-use");
   await getDatabase().insert(vehicles).values(parsed.data);
   revalidatePath("/");
-  redirect("/?tab=admin&notice=vehicle-created");
+  adminReturnPath(formData, "vehicle-created");
 }
 
 export async function updateVehicleAction(
@@ -429,7 +429,7 @@ export async function updateVehicleAction(
     .set({ ...parsed.data, updatedAt: new Date() })
     .where(eq(vehicles.id, id));
   revalidatePath("/");
-  redirect("/?tab=admin&notice=vehicle-updated");
+  adminReturnPath(formData, "vehicle-updated");
 }
 
 export async function setMaintenanceAction(
@@ -478,7 +478,7 @@ export async function setMaintenanceAction(
   });
 
   revalidatePath("/");
-  redirect("/?tab=admin&notice=vehicle-status-updated");
+  adminReturnPath(formData, "vehicle-status-updated");
 }
 
 export async function toggleVehicleActiveAction(
@@ -503,7 +503,7 @@ export async function toggleVehicleActiveAction(
     .set({ active: !target.active, updatedAt: new Date() })
     .where(eq(vehicles.id, id));
   revalidatePath("/");
-  redirect("/?tab=admin&notice=vehicle-updated");
+  adminReturnPath(formData, "vehicle-updated");
 }
 
 function parseKm(value: string): number {

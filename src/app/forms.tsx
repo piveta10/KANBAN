@@ -509,21 +509,23 @@ export function CreateUserForm({
   );
 }
 
+type AdminAccount = {
+  id: string;
+  name: string;
+  fibra: string;
+  role: "admin" | "motorista" | "estagiario";
+  unitNumber: number | null;
+  unitNumbers: number[];
+  unitName: string | null;
+  active: boolean;
+  forcePasswordChange: boolean;
+};
+
 export function UserEditForm({
   user,
   units,
 }: {
-  user: {
-    id: string;
-    name: string;
-    fibra: string;
-    role: "admin" | "motorista" | "estagiario";
-    unitNumber: number | null;
-    unitNumbers: number[];
-    unitName: string | null;
-    active: boolean;
-    forcePasswordChange: boolean;
-  };
+  user: AdminAccount;
   units: Array<{ number: number; name: string }>;
 }) {
   if (user.role === "admin") {
@@ -593,6 +595,135 @@ export function UserEditForm({
   );
 }
 
+export function UserDirectory({
+  users,
+  units,
+}: {
+  users: AdminAccount[];
+  units: Array<{ number: number; name: string }>;
+}) {
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const pageSize = 25;
+  const normalizedQuery = query.trim().toLocaleLowerCase("pt-BR");
+  const filteredUsers = useMemo(
+    () =>
+      normalizedQuery
+        ? users.filter((user) => {
+            const assignedUnits = user.unitNumbers
+              .map((number) => units.find((unit) => unit.number === number)?.name)
+              .filter(Boolean)
+              .join(" ");
+            return `${user.name} ${user.fibra} ${user.role} ${assignedUnits}`
+              .toLocaleLowerCase("pt-BR")
+              .includes(normalizedQuery);
+          })
+        : users,
+    [normalizedQuery, units, users],
+  );
+  const pageCount = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageUsers = filteredUsers.slice(
+    currentPage * pageSize,
+    (currentPage + 1) * pageSize,
+  );
+  const editingUser = users.find((user) => user.id === editingUserId);
+  const firstResult = filteredUsers.length ? currentPage * pageSize + 1 : 0;
+  const lastResult = Math.min((currentPage + 1) * pageSize, filteredUsers.length);
+
+  return (
+    <div className="account-directory">
+      <div className="account-directory-tools">
+        <label>
+          Buscar por nome, Fibra ou unidade
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPage(0);
+              setEditingUserId(null);
+            }}
+            placeholder="Digite para localizar uma pessoa"
+          />
+        </label>
+        <span className="muted">
+          Exibindo {firstResult}–{lastResult} de {filteredUsers.length}
+        </span>
+      </div>
+      {pageUsers.length ? (
+        <ul className="account-list">
+          {pageUsers.map((user) => {
+            const assignedUnits = user.unitNumbers
+              .map((number) => units.find((unit) => unit.number === number)?.name)
+              .filter(Boolean)
+              .join(", ");
+            const isEditing = user.id === editingUserId;
+            return (
+              <li className="account-list-row" key={user.id}>
+                <div className="account-list-info">
+                  <b>{user.name}</b>
+                  <span>
+                    Fibra {user.fibra} · {user.role === "motorista" ? "Motorista" : "Estagiário"}
+                    {" · "}{assignedUnits || "Sem unidade"}
+                    {" · "}{user.active ? "Ativo" : "Inativo"}
+                  </span>
+                </div>
+                <button
+                  className="btn secondary small"
+                  type="button"
+                  onClick={() => setEditingUserId(isEditing ? null : user.id)}
+                  aria-expanded={isEditing}
+                  aria-controls={isEditing ? "account-editor" : undefined}
+                >
+                  {isEditing ? "Fechar" : "Editar"}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="muted">Nenhuma pessoa encontrada.</p>
+      )}
+      <div className="account-pagination">
+        <button
+          className="btn secondary small"
+          type="button"
+          disabled={currentPage === 0}
+          onClick={() => setPage(currentPage - 1)}
+        >
+          Anterior
+        </button>
+        <span className="muted">Página {currentPage + 1} de {pageCount}</span>
+        <button
+          className="btn secondary small"
+          type="button"
+          disabled={currentPage >= pageCount - 1}
+          onClick={() => setPage(currentPage + 1)}
+        >
+          Próxima
+        </button>
+      </div>
+      {editingUser && (
+        <div className="account-editor" id="account-editor">
+          <div className="title-row">
+            <div><h2>Editar cadastro</h2><p>{editingUser.name} · Fibra {editingUser.fibra}</p></div>
+            <button
+              className="btn secondary small"
+              type="button"
+              onClick={() => setEditingUserId(null)}
+            >
+              Fechar
+            </button>
+          </div>
+          <UserEditForm user={editingUser} units={units} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function CreateVehicleForm({
   units,
 }: {
@@ -600,6 +731,7 @@ export function CreateVehicleForm({
 }) {
   return (
     <form className="card form" action={createVehicleAction}>
+      <input type="hidden" name="adminSection" value="fleet" />
       <h2>Cadastrar VTR</h2>
       <div className="form-grid two">
         <div>
@@ -634,26 +766,30 @@ export function CreateVehicleForm({
   );
 }
 
+type AdminVehicle = {
+  id: string;
+  name: string;
+  unitNumber: number;
+  unitName: string;
+  fuel: "gasolina" | "diesel_s10";
+  refuelLimitKm: number;
+  maintenanceAt: Date | null;
+  maintenanceNote: string | null;
+  active: boolean;
+};
+
 export function VehicleAdminForm({
   vehicle,
   units,
 }: {
-  vehicle: {
-    id: string;
-    name: string;
-    unitNumber: number;
-    fuel: "gasolina" | "diesel_s10";
-    refuelLimitKm: number;
-    maintenanceAt: Date | null;
-    maintenanceNote: string | null;
-    active: boolean;
-  };
+  vehicle: AdminVehicle;
   units: Array<{ number: number; name: string }>;
 }) {
   return (
     <div className="card form">
       <form action={updateVehicleAction}>
         <input type="hidden" name="vehicleId" value={vehicle.id} />
+        <input type="hidden" name="adminSection" value="fleet" />
         <div className="form-grid two">
           <div>
             <label className="field-label">Viatura</label>
@@ -692,6 +828,7 @@ export function VehicleAdminForm({
       </div>
       <form className="form-actions" action={toggleVehicleActiveAction}>
         <input type="hidden" name="vehicleId" value={vehicle.id} />
+        <input type="hidden" name="adminSection" value="fleet" />
         <button className="btn secondary small" type="submit" disabled={Boolean(vehicle.maintenanceAt)}>
           {vehicle.active ? "Desativar VTR" : "Reativar VTR"}
         </button>
@@ -699,17 +836,161 @@ export function VehicleAdminForm({
       {vehicle.maintenanceAt ? (
         <form className="form-actions" action={setMaintenanceAction}>
           <input type="hidden" name="vehicleId" value={vehicle.id} />
+          <input type="hidden" name="adminSection" value="fleet" />
           <input type="hidden" name="action" value="retorno" />
           <button className="btn secondary small" type="submit">Registrar retorno ao serviço</button>
         </form>
       ) : (
         <form className="form" action={setMaintenanceAction}>
           <input type="hidden" name="vehicleId" value={vehicle.id} />
+          <input type="hidden" name="adminSection" value="fleet" />
           <input type="hidden" name="action" value="entrada" />
           <label className="field-label">Motivo da manutenção</label>
           <input name="note" minLength={3} maxLength={500} required placeholder="Informe o motivo" />
           <div className="form-actions"><button className="btn secondary small" type="submit">Alterar para manutenção</button></div>
         </form>
+      )}
+    </div>
+  );
+}
+
+export function VehicleDirectory({
+  vehicles,
+  units,
+}: {
+  vehicles: AdminVehicle[];
+  units: Array<{ number: number; name: string }>;
+}) {
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const [editingVehicleId, setEditingVehicleId] = useState<string | null>(null);
+  const pageSize = 25;
+  const normalizedQuery = query.trim().toLocaleLowerCase("pt-BR");
+  const filteredVehicles = useMemo(
+    () =>
+      normalizedQuery
+        ? vehicles.filter((vehicle) => {
+            const fuelName =
+              vehicle.fuel === "gasolina" ? "gasolina" : "diesel s10";
+            const status = vehicle.maintenanceAt
+              ? "manutenção"
+              : vehicle.active
+                ? "ativa"
+                : "inativa";
+            return `${vehicle.name} ${vehicle.unitName} ${fuelName} ${status}`
+              .toLocaleLowerCase("pt-BR")
+              .includes(normalizedQuery);
+          })
+        : vehicles,
+    [normalizedQuery, vehicles],
+  );
+  const pageCount = Math.max(1, Math.ceil(filteredVehicles.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageVehicles = filteredVehicles.slice(
+    currentPage * pageSize,
+    (currentPage + 1) * pageSize,
+  );
+  const editingVehicle = vehicles.find(
+    (vehicle) => vehicle.id === editingVehicleId,
+  );
+  const firstResult = filteredVehicles.length ? currentPage * pageSize + 1 : 0;
+  const lastResult = Math.min(
+    (currentPage + 1) * pageSize,
+    filteredVehicles.length,
+  );
+
+  return (
+    <div className="vehicle-directory">
+      <div className="vehicle-directory-tools">
+        <label>
+          Buscar por VTR, unidade, combustível ou status
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPage(0);
+              setEditingVehicleId(null);
+            }}
+            placeholder="Digite para localizar uma VTR"
+          />
+        </label>
+        <span className="muted">
+          Exibindo {firstResult}–{lastResult} de {filteredVehicles.length}
+        </span>
+      </div>
+      {pageVehicles.length ? (
+        <ul className="vehicle-list">
+          {pageVehicles.map((vehicle) => {
+            const isEditing = vehicle.id === editingVehicleId;
+            return (
+              <li className="vehicle-list-row" key={vehicle.id}>
+                <div className="vehicle-list-info">
+                  <b>{vehicle.name}</b>
+                  <span>
+                    {vehicle.unitName} · {vehicle.fuel === "gasolina" ? "Gasolina" : "Diesel S10"}
+                    {" · "}{vehicle.refuelLimitKm} km ·{" "}
+                    {vehicle.maintenanceAt
+                      ? "Em manutenção"
+                      : vehicle.active
+                        ? "Ativa"
+                        : "Inativa"}
+                  </span>
+                </div>
+                <button
+                  className="btn secondary small"
+                  type="button"
+                  onClick={() =>
+                    setEditingVehicleId(isEditing ? null : vehicle.id)
+                  }
+                  aria-expanded={isEditing}
+                  aria-controls={isEditing ? "vehicle-editor" : undefined}
+                >
+                  {isEditing ? "Fechar" : "Editar"}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="muted">Nenhuma VTR encontrada.</p>
+      )}
+      <div className="vehicle-pagination">
+        <button
+          className="btn secondary small"
+          type="button"
+          disabled={currentPage === 0}
+          onClick={() => setPage(currentPage - 1)}
+        >
+          Anterior
+        </button>
+        <span className="muted">Página {currentPage + 1} de {pageCount}</span>
+        <button
+          className="btn secondary small"
+          type="button"
+          disabled={currentPage >= pageCount - 1}
+          onClick={() => setPage(currentPage + 1)}
+        >
+          Próxima
+        </button>
+      </div>
+      {editingVehicle && (
+        <div className="vehicle-editor" id="vehicle-editor">
+          <div className="title-row">
+            <div>
+              <h2>Editar VTR</h2>
+              <p>{editingVehicle.name} · {editingVehicle.unitName}</p>
+            </div>
+            <button
+              className="btn secondary small"
+              type="button"
+              onClick={() => setEditingVehicleId(null)}
+            >
+              Fechar
+            </button>
+          </div>
+          <VehicleAdminForm vehicle={editingVehicle} units={units} />
+        </div>
       )}
     </div>
   );
