@@ -220,13 +220,29 @@ export function ReviewForm({
       {over300 && (
         <div className="notice">A diferença é maior que 300 km. Confira o hodômetro antes de salvar.</div>
       )}
-      <div>
-        <label className="field-label" htmlFor="arlaPercent">Porcentagem de ARLA</label>
-        <select id="arlaPercent" name="arlaPercent" defaultValue="100">
-          {[100, 75, 50, 25].map((value) => (
-            <option key={value} value={value}>{value}%</option>
-          ))}
-        </select>
+      <div className="form-grid two">
+        <div>
+          <label className="field-label" htmlFor="arlaPercent">Porcentagem de ARLA</label>
+          <select id="arlaPercent" name="arlaPercent" defaultValue="100">
+            {[100, 75, 50, 25].map((value) => (
+              <option key={value} value={value}>{value}%</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="field-label" htmlFor="coneCount">Quantidade de cones</label>
+          <input
+            id="coneCount"
+            name="coneCount"
+            type="number"
+            inputMode="numeric"
+            min="0"
+            max="2147483647"
+            step="1"
+            defaultValue="0"
+            required
+          />
+        </div>
       </div>
       <label className="field-label">Checklist de revisão</label>
       <div className="check-grid">

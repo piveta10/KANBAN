@@ -15,6 +15,13 @@
       "when": 1797889372109,
       "tag": "0001_nifty_rogue",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797890956309,
+      "tag": "0002_nasty_big_bertha",
+      "breakpoints": true
     }
   ]
 }

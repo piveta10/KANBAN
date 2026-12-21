@@ -5,6 +5,7 @@ import {
   getOperationalUnitNumbers,
   getShiftWindow,
   normalizeUserUnitNumbers,
+  parseConeCount,
   parseCurrencyCents,
   parseLitersMilli,
 } from "../src/lib/domain";
@@ -46,6 +47,17 @@ describe("unidades vinculadas a contas", () => {
 });
 
 describe("revisão e hodômetro", () => {
+  it("aceita quantidade de cones inteira, inclusive zero, e rejeita valores inválidos", () => {
+    expect(parseConeCount("12")).toBe(12);
+    expect(parseConeCount("0")).toBe(0);
+    expect(() => parseConeCount("-1")).toThrow(
+      "Informe a quantidade de cones como número inteiro.",
+    );
+    expect(() => parseConeCount("1.5")).toThrow(
+      "Informe a quantidade de cones como número inteiro.",
+    );
+  });
+
   it("calcula KM rodado e só avisa quando passa de 300 km", () => {
     expect(calculateReviewKm(1300, 1000)).toEqual({
       kmDriven: 300,

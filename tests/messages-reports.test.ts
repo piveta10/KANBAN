@@ -17,6 +17,7 @@ describe("mensagens do histórico", () => {
       supervisorName: "Motorista",
       km: 1200,
       kmDriven: 301,
+      coneCount: 6,
       arlaPercent: 75,
       createdAt: new Date("2026-12-21T12:00:00Z"),
       over300KmWarning: true,
@@ -27,6 +28,7 @@ describe("mensagens do histórico", () => {
     });
 
     expect(message).toContain("Motorista supervisor: Motorista");
+    expect(message).toContain("🚧 Cones: 6");
     expect(message).toContain("❌ Pneus: Pneu traseiro baixo");
     expect(message).toContain("diferença acima de 300 km");
   });

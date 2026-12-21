@@ -167,6 +167,7 @@ export const reviews = pgTable(
     internUserId: uuid("intern_user_id").references(() => users.id),
     supervisorUserId: uuid("supervisor_user_id").references(() => users.id),
     arlaPercent: integer("arla_percent").notNull(),
+    coneCount: integer("cone_count").notNull().default(0),
     kmDriven: integer("km_driven"),
     over300KmWarning: boolean("over_300_km_warning").notNull().default(false),
     generalNotes: text("general_notes").notNull().default(""),
@@ -192,6 +193,7 @@ export const reviews = pgTable(
       "reviews_arla_percent_check",
       sql`${table.arlaPercent} IN (25, 50, 75, 100)`,
     ),
+    check("reviews_cone_count_check", sql`${table.coneCount} >= 0`),
   ],
 );
 

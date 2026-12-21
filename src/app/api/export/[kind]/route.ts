@@ -62,7 +62,7 @@ export async function GET(
   if (kind === "reviews") {
     const records = await getReviewHistory(user, 10000, filters);
     const rows: ReportCell[][] = [
-      ["Data", "Unidade", "Viatura", "Motorista responsável", "Registrado por", "KM", "KM rodado", "ARLA", "Observações", "Defeitos"],
+      ["Data", "Unidade", "Viatura", "Motorista responsável", "Registrado por", "KM", "KM rodado", "Cones", "ARLA", "Observações", "Defeitos"],
       ...records.map((record) => [
         dateTime(record.createdAt),
         record.unitName,
@@ -71,6 +71,7 @@ export async function GET(
         record.recordedByName,
         record.km,
         record.kmDriven ?? "Não calculado",
+        record.coneCount,
         `${record.arlaPercent}%`,
         record.generalNotes || "Sem observações",
         record.defects || "—",

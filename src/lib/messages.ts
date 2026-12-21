@@ -21,6 +21,7 @@ export type ReviewMessageData = {
   supervisorName: string | null;
   km: number;
   kmDriven: number | null;
+  coneCount: number;
   arlaPercent: number;
   createdAt: Date;
   over300KmWarning: boolean;
@@ -52,6 +53,7 @@ export function createReviewMessage(data: ReviewMessageData): string {
 👨‍🚒 Motorista: ${data.driverName}${crew}
 🛣️ KM atual: ${formatKm(data.km)}
 ↔️ KM rodado: ${formatKm(data.kmDriven)}
+🚧 Cones: ${data.coneCount}
 🧪 ARLA: ${data.arlaPercent}%
 
 *Checklist*

@@ -173,6 +173,17 @@ export function calculateReviewKm(currentKm: number, lastKm: number | null) {
   };
 }
 
+export function parseConeCount(value: string): number {
+  if (!/^\d+$/.test(value)) {
+    throw new DomainError("Informe a quantidade de cones como número inteiro.");
+  }
+  const count = Number(value);
+  if (!Number.isSafeInteger(count) || count > 2_147_483_647) {
+    throw new DomainError("A quantidade de cones informada é inválida.");
+  }
+  return count;
+}
+
 export type FuelMetrics = {
   kmSinceLastRefuel: number | null;
   averageKmPerLiter: number | null;

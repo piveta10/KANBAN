@@ -53,4 +53,5 @@ npm run build
 - O painel Admin mantém os indicadores gerais visíveis e separa usuários, frota e históricos em submenus. As listas de pessoas e VTRs oferecem busca e paginação de 25 itens; cadastros são editados ao selecionar uma linha.
 - O limite da VTR alerta para abastecer quando a leitura atingir a distância desde o último abastecimento. A primeira leitura de abastecimento não inventa distância nem média.
 - Revisões e abastecimentos geram lançamentos separados e imutáveis no histórico; os textos WhatsApp são preservados no lançamento para recriação sem novo registro.
+- A revisão inclui quantidade inteira de cones (zero ou mais); esse número é gravado no registro, no histórico e na mensagem pronta do WhatsApp.
 - Consulte `docs/PORTABILIDADE.md` para regras, estrutura de dados, variáveis e adaptação futura a PHP 8/MySQL.

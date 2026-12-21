@@ -198,7 +198,7 @@ function HistoryCard({
         <span>
           {formatTime(row.createdAt)} · {row.unitName} · {formatKm(row.km)}
           {isReview
-            ? ` · ARLA ${review!.arlaPercent}% · Motorista: ${review!.driverName}${review!.recordedByName !== review!.driverName ? ` · Registrado por: ${review!.recordedByName}` : ""}`
+            ? ` · ${review!.coneCount} cones · ARLA ${review!.arlaPercent}% · Motorista: ${review!.driverName}${review!.recordedByName !== review!.driverName ? ` · Registrado por: ${review!.recordedByName}` : ""}`
             : ` · ${formatLiters(fuel!.litersMilli)} L · ${formatCurrency(fuel!.totalCents)} · ${formatCurrency(Math.round(fuel!.totalCents / (fuel!.litersMilli / 1000)))}/L · ${fuel!.averageKmPerLiter ? `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 }).format(Number(fuel!.averageKmPerLiter))} km/l` : "média não calculada"} · ${fuel!.recordedByName}`}
         </span>
         {isReview && (

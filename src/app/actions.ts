@@ -21,6 +21,7 @@ import {
   getOperationalUnitNumbers,
   getShiftWindow,
   normalizeUserUnitNumbers,
+  parseConeCount,
   parseCurrencyCents,
   parseLitersMilli,
   REVIEW_ITEMS,
@@ -546,6 +547,7 @@ export async function saveReviewAction(
 
   try {
     const km = parseKm(field(formData, "km"));
+    const coneCount = parseConeCount(field(formData, "coneCount"));
     const arlaPercent = Number(field(formData, "arlaPercent"));
     if (![25, 50, 75, 100].includes(arlaPercent)) {
       throw new DomainError("Selecione uma faixa válida de ARLA.");
@@ -714,6 +716,7 @@ export async function saveReviewAction(
         supervisorName,
         km,
         kmDriven: metrics.kmDriven,
+        coneCount,
         arlaPercent,
         createdAt: now,
         over300KmWarning: metrics.over300KmWarning,
@@ -735,6 +738,7 @@ export async function saveReviewAction(
           internUserId: internId,
           supervisorUserId: supervisorId,
           arlaPercent,
+          coneCount,
           kmDriven: metrics.kmDriven,
           over300KmWarning: metrics.over300KmWarning,
           generalNotes,

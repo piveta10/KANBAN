@@ -33,7 +33,7 @@ Este documento registra o comportamento e as decisões técnicas da aplicação 
 
 ### Revisão
 
-- A revisão registra leitura inteira de KM, faixa de ARLA de 25%, 50%, 75% ou 100%, observações gerais e todos os 11 itens do checklist.
+- A revisão registra leitura inteira de KM, quantidade inteira não negativa de cones, faixa de ARLA de 25%, 50%, 75% ou 100%, observações gerais e todos os 11 itens do checklist.
 - Checklist: Farol, Farolete frontal, Farolete traseiro, Estrobos, Giroflex e sirene, Lataria, Pneus, Bomba, Motor, Acessórios da VTR e Cabine interna.
 - Cada item precisa de resposta. Uma resposta “Não” exige descrição do defeito.
 - A leitura não pode ser menor que o último KM da VTR. O sistema calcula KM rodado desde a leitura anterior e alerta quando a diferença é maior que 300 km.
@@ -61,7 +61,7 @@ Este documento registra o comportamento e as decisões técnicas da aplicação 
 | `sessions` | Hash único do token, usuário, expiração e criação; nunca persistir o token em claro. |
 | `vehicles` | Unidade, nome único dentro da unidade, combustível, limite de abastecimento, manutenção, ativo e timestamps. |
 | `vehicle_readings` | Leituras imutáveis por VTR com KM, origem (`revisao` ou `abastecimento`), autor e timestamp. |
-| `reviews` | VTR, leitura única, autor do registro, motorista responsável, estagiário/supervisor opcionais, ARLA, KM rodado, alerta, observações, início do plantão e mensagem snapshot. |
+| `reviews` | VTR, leitura única, autor do registro, motorista responsável, estagiário/supervisor opcionais, ARLA, quantidade de cones, KM rodado, alerta, observações, início do plantão e mensagem snapshot. |
 | `review_items` | Resposta e defeito de cada item, chave única por revisão; defeito obrigatório quando `passed = false`. |
 | `fuel_records` | VTR, leitura única, autor, litros em milésimos, total em centavos, distância e média calculadas, mensagem snapshot. |
 | `vehicle_status_events` | Histórico de entrada/retorno de manutenção, observação, autor e timestamp. |

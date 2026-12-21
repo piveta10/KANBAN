@@ -43,6 +43,7 @@ export type ReviewHistoryRow = {
   unitName: string;
   km: number;
   kmDriven: number | null;
+  coneCount: number;
   arlaPercent: number;
   driverName: string;
   recordedByName: string;
@@ -221,6 +222,7 @@ export async function getReviewHistory(
       unitName: units.name,
       km: vehicleReadings.km,
       kmDriven: reviews.kmDriven,
+      coneCount: reviews.coneCount,
       arlaPercent: reviews.arlaPercent,
       driverName: reviewDriver.name,
       recordedByName: users.name,
@@ -283,6 +285,7 @@ export async function getReviewHistory(
     unitName: row.unitName,
     km: row.km,
     kmDriven: row.kmDriven,
+    coneCount: row.coneCount,
     arlaPercent: row.arlaPercent,
     driverName: row.driverName,
     recordedByName: row.recordedByName,
