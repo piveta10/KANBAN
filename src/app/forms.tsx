@@ -505,8 +505,8 @@ export function CreateUserForm({
           />
         </div>
         <div>
-          <fieldset className="role-selector">
-            <legend>É estagiário?</legend>
+          <div className="role-field">
+            <span className="field-label">É estagiário?</span>
             <div className="role-options">
               <label className="role-option">
                 <input type="radio" name="role" value="motorista" defaultChecked />
@@ -517,7 +517,7 @@ export function CreateUserForm({
                 Sim — Estagiário
               </label>
             </div>
-          </fieldset>
+          </div>
         </div>
       </div>
       <UnitSelection
@@ -574,8 +574,8 @@ export function UserEditForm({
             <input name="fibra" defaultValue={user.fibra} inputMode="numeric" pattern="[0-9]{4,30}" required />
           </div>
           <div>
-            <fieldset className="role-selector">
-              <legend>É estagiário?</legend>
+            <div className="role-field">
+              <span className="field-label">É estagiário?</span>
               <div className="role-options">
                 <label className="role-option">
                   <input
@@ -596,7 +596,7 @@ export function UserEditForm({
                   Sim — Estagiário
                 </label>
               </div>
-            </fieldset>
+            </div>
           </div>
         </div>
         <UnitSelection
