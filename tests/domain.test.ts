@@ -3,6 +3,7 @@ import {
   calculateFuelMetrics,
   calculateReviewKm,
   getShiftWindow,
+  normalizeUserUnitNumbers,
   parseCurrencyCents,
   parseLitersMilli,
 } from "../src/lib/domain";
@@ -19,6 +20,21 @@ describe("plantão de Joinville", () => {
     expect(beforeNight.label).toBe("diurno");
     expect(night.start.toISOString()).toBe("2026-12-21T21:30:00.000Z");
     expect(night.end.toISOString()).toBe("2026-12-22T09:30:00.000Z");
+  });
+});
+
+describe("unidades vinculadas a contas", () => {
+  it("permite várias unidades ao motorista e as normaliza", () => {
+    expect(normalizeUserUnitNumbers("motorista", [4, 2])).toEqual([2, 4]);
+  });
+
+  it("mantém estagiário em uma unidade e rejeita duplicatas", () => {
+    expect(() => normalizeUserUnitNumbers("estagiario", [1, 2])).toThrow(
+      "Estagiário deve estar vinculado a apenas uma unidade.",
+    );
+    expect(() => normalizeUserUnitNumbers("motorista", [1, 1])).toThrow(
+      "Selecione unidades válidas sem duplicação.",
+    );
   });
 });
 

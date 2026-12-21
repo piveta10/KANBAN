@@ -31,7 +31,10 @@ button { cursor: pointer; }
   display: flex;
   min-height: 100vh;
   flex-direction: column;
-  overflow: hidden;
+  justify-content: center;
+  gap: clamp(24px, 6vh, 52px);
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: calc(env(safe-area-inset-top) + 32px) 20px calc(env(safe-area-inset-bottom) + 24px);
   isolation: isolate;
 }
@@ -59,24 +62,14 @@ button { cursor: pointer; }
 .login-brand img { width: 82px; height: auto; }
 .login-brand b { margin-top: 12px; font-size: 19px; }
 .login-brand span { margin-top: 3px; color: #ff6b6b; font-size: 14px; }
-.login-card { width: 100%; max-width: 460px; margin: auto auto 0; }
+.login-card { width: 100%; max-width: 460px; margin: 0 auto; }
 .login-card label, .field-label {
   display: block;
   margin: 12px 0 6px;
   color: var(--text-2);
   font-size: 12px;
 }
-.input-wrap {
-  display: flex;
-  min-height: 48px;
-  align-items: center;
-  padding: 0 12px;
-  border: 1px solid var(--line-2);
-  border-radius: 11px;
-  background: #0b0d11;
-}
-.input-wrap:focus-within { border-color: var(--red); box-shadow: 0 0 0 3px #e0242b2e; }
-.input-wrap input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--text); }
+.login-card input { min-height: 48px; }
 .hint { margin: 5px 0 9px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .error { border: 1px solid #6b1a1d; border-radius: 10px; background: #2a1215; color: #ffb4b4; padding: 10px 12px; font-size: 12px; }
 .btn {
@@ -162,6 +155,11 @@ button { cursor: pointer; }
 .form input[readonly] { color: var(--muted); }
 .form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .form-actions .btn { flex: 1 1 135px; }
+.unit-selector { min-width: 0; margin: 10px 0 0; border: 1px solid var(--line-2); border-radius: 10px; padding: 9px; }
+.unit-selector legend { padding: 0 4px; color: var(--text-2); font-size: 12px; }
+.unit-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.form .unit-option { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--text-2); font-size: 12px; }
+.form .unit-option input { width: 16px; min-height: 16px; flex: none; margin: 0; padding: 0; accent-color: var(--red); }
 .check-grid { display: grid; grid-template-columns: 1fr; gap: 7px; }
 .check-item { border: 1px solid var(--line-2); border-radius: 10px; padding: 9px; background: #0b0d11; }
 .check-item strong { display: block; margin-bottom: 5px; font-size: 12px; }

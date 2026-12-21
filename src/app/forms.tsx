@@ -26,33 +26,29 @@ export function LoginForm() {
   return (
     <form className="login-card form" action={loginAction}>
       <label htmlFor="fibra">Fibra</label>
-      <div className="input-wrap">
-        <input
-          id="fibra"
-          name="fibra"
-          inputMode="numeric"
-          pattern="[0-9]+"
-          autoComplete="username"
-          required
-          minLength={4}
-          maxLength={30}
-          placeholder="Número de registro"
-        />
-      </div>
+      <input
+        id="fibra"
+        name="fibra"
+        inputMode="numeric"
+        pattern="[0-9]+"
+        autoComplete="username"
+        required
+        minLength={4}
+        maxLength={30}
+        placeholder="Número de registro"
+      />
       <p className="hint">Seu número de registro de bombeiro.</p>
       <label htmlFor="password">Senha</label>
-      <div className="input-wrap">
-        <input
-          id="password"
-          name="password"
-          type="password"
-          minLength={4}
-          maxLength={200}
-          autoComplete="current-password"
-          required
-          placeholder="Digite sua senha"
-        />
-      </div>
+      <input
+        id="password"
+        name="password"
+        type="password"
+        minLength={4}
+        maxLength={200}
+        autoComplete="current-password"
+        required
+        placeholder="Digite sua senha"
+      />
       <p className="hint">Mínimo de 4 caracteres.</p>
       <button className="btn login-submit" type="submit">Entrar</button>
       <p className="login-foot">
@@ -432,6 +428,39 @@ export function FuelForm({
   );
 }
 
+function UnitSelection({
+  units,
+  selectedUnitNumbers,
+  idPrefix,
+}: {
+  units: Array<{ number: number; name: string }>;
+  selectedUnitNumbers: number[];
+  idPrefix: string;
+}) {
+  return (
+    <fieldset className="unit-selector">
+      <legend>Unidades vinculadas</legend>
+      <div className="unit-options">
+        {units.map((unit) => {
+          const id = `${idPrefix}-${unit.number}`;
+          return (
+            <label className="unit-option" htmlFor={id} key={unit.number}>
+              <input
+                id={id}
+                type="checkbox"
+                name="unitNumbers"
+                value={unit.number}
+                defaultChecked={selectedUnitNumbers.includes(unit.number)}
+              />
+              {unit.name}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 export function CreateUserForm({
   units,
 }: {
@@ -465,15 +494,13 @@ export function CreateUserForm({
             <option value="estagiario">Estagiário</option>
           </select>
         </div>
-        <div>
-          <label className="field-label" htmlFor="newUserUnit">Unidade</label>
-          <select id="newUserUnit" name="unitNumber" required defaultValue="1">
-            {units.map((unit) => (
-              <option key={unit.number} value={unit.number}>{unit.name}</option>
-            ))}
-          </select>
-        </div>
       </div>
+      <UnitSelection
+        units={units}
+        selectedUnitNumbers={[1]}
+        idPrefix="newUserUnit"
+      />
+      <p className="hint">Motorista pode ter mais de uma unidade. Estagiário deve ter apenas uma.</p>
       <div className="form-actions">
         <button className="btn" type="submit">Salvar cadastro</button>
       </div>
@@ -491,6 +518,7 @@ export function UserEditForm({
     fibra: string;
     role: "admin" | "motorista" | "estagiario";
     unitNumber: number | null;
+    unitNumbers: number[];
     unitName: string | null;
     active: boolean;
     forcePasswordChange: boolean;
@@ -524,15 +552,19 @@ export function UserEditForm({
               <option value="estagiario">Estagiário</option>
             </select>
           </div>
-          <div>
-            <label className="field-label">Unidade</label>
-            <select name="unitNumber" defaultValue={user.unitNumber ?? 1}>
-              {units.map((unit) => (
-                <option key={unit.number} value={unit.number}>{unit.name}</option>
-              ))}
-            </select>
-          </div>
         </div>
+        <UnitSelection
+          units={units}
+          selectedUnitNumbers={
+            user.unitNumbers.length
+              ? user.unitNumbers
+              : user.unitNumber === null
+                ? [1]
+                : [user.unitNumber]
+          }
+          idPrefix={`editUserUnit-${user.id}`}
+        />
+        <p className="hint">Motorista pode ter mais de uma unidade. Estagiário deve ter apenas uma.</p>
         <div className="form-actions">
           <button className="btn small" type="submit">Salvar alterações</button>
         </div>

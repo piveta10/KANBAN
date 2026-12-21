@@ -48,6 +48,7 @@ npm run build
 ## Regras de dados
 
 - São criadas apenas `Unidade 1` a `Unidade 10`; a frota inicia vazia. O Admin cadastra VTRs, combustível (gasolina ou diesel S10) e limite de abastecimento (100 ou 200 km).
+- O Admin pode vincular um motorista a várias unidades; estagiários permanecem vinculados a uma unidade. O motorista vê as VTRs de todas as unidades atribuídas.
 - O limite da VTR alerta para abastecer quando a leitura atingir a distância desde o último abastecimento. A primeira leitura de abastecimento não inventa distância nem média.
 - Revisões e abastecimentos geram lançamentos separados e imutáveis no histórico; os textos WhatsApp são preservados no lançamento para recriação sem novo registro.
 - Consulte `docs/PORTABILIDADE.md` para regras, estrutura de dados, variáveis e adaptação futura a PHP 8/MySQL.

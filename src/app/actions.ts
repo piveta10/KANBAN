@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -19,6 +19,7 @@ import {
   calculateReviewKm,
   DomainError,
   getShiftWindow,
+  normalizeUserUnitNumbers,
   parseCurrencyCents,
   parseLitersMilli,
   REVIEW_ITEMS,
@@ -33,6 +34,7 @@ import {
   sessions,
   units,
   users,
+  userUnits,
   vehicleReadings,
   vehicles,
   vehicleStatusEvents,
@@ -52,6 +54,12 @@ function field(formData: FormData, name: string): string {
 function rawField(formData: FormData, name: string): string {
   const value = formData.get(name);
   return typeof value === "string" ? value : "";
+}
+
+function fields(formData: FormData, name: string): string[] {
+  return formData
+    .getAll(name)
+    .flatMap((value) => (typeof value === "string" ? [value.trim()] : []));
 }
 
 function errorRedirect(
@@ -153,8 +161,20 @@ const accountInput = z.object({
   name: z.string().trim().min(2).max(140),
   fibra: z.string().regex(/^\d{4,30}$/),
   role: z.enum(["motorista", "estagiario"]),
-  unitNumber: z.coerce.number().int().min(1).max(10),
+  unitNumbers: z.array(z.coerce.number().int().min(1).max(10)).min(1).max(10),
 });
+
+function getAccountUnitNumbers(
+  role: "motorista" | "estagiario",
+  values: number[],
+): number[] {
+  try {
+    return normalizeUserUnitNumbers(role, values);
+  } catch (error) {
+    if (error instanceof DomainError) errorRedirect("admin", "user-invalid");
+    throw error;
+  }
+}
 
 export async function createUserAction(formData: FormData): Promise<void> {
   await requireAdmin();
@@ -162,9 +182,13 @@ export async function createUserAction(formData: FormData): Promise<void> {
     name: field(formData, "name"),
     fibra: field(formData, "fibra"),
     role: field(formData, "role"),
-    unitNumber: field(formData, "unitNumber"),
+    unitNumbers: fields(formData, "unitNumbers"),
   });
   if (!parsed.success) errorRedirect("admin", "user-invalid");
+  const unitNumbers = getAccountUnitNumbers(
+    parsed.data.role,
+    parsed.data.unitNumbers,
+  );
 
   const db = getDatabase();
   const [existing] = await db
@@ -174,20 +198,34 @@ export async function createUserAction(formData: FormData): Promise<void> {
     .limit(1);
   if (existing) errorRedirect("admin", "fibra-in-use");
 
-  const [unit] = await db
+  const validUnits = await db
     .select({ number: units.number })
     .from(units)
-    .where(eq(units.number, parsed.data.unitNumber))
-    .limit(1);
-  if (!unit) errorRedirect("admin", "unit-invalid");
+    .where(inArray(units.number, unitNumbers));
+  if (validUnits.length !== unitNumbers.length) {
+    errorRedirect("admin", "unit-invalid");
+  }
 
-  await db.insert(users).values({
-    name: parsed.data.name,
-    fibra: parsed.data.fibra,
-    passwordHash: await hashPassword(parsed.data.fibra),
-    role: parsed.data.role,
-    unitNumber: parsed.data.unitNumber,
-    forcePasswordChange: true,
+  const passwordHash = await hashPassword(parsed.data.fibra);
+  await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(users)
+      .values({
+        name: parsed.data.name,
+        fibra: parsed.data.fibra,
+        passwordHash,
+        role: parsed.data.role,
+        unitNumber: unitNumbers[0],
+        forcePasswordChange: true,
+      })
+      .returning({ id: users.id });
+    if (!created) throw new Error("Não foi possível cadastrar a conta.");
+    await tx.insert(userUnits).values(
+      unitNumbers.map((unitNumber) => ({
+        userId: created.id,
+        unitNumber,
+      })),
+    );
   });
 
   revalidatePath("/");
@@ -201,11 +239,15 @@ export async function updateUserAction(formData: FormData): Promise<void> {
     name: field(formData, "name"),
     fibra: field(formData, "fibra"),
     role: field(formData, "role"),
-    unitNumber: field(formData, "unitNumber"),
+    unitNumbers: fields(formData, "unitNumbers"),
   });
   if (!z.string().uuid().safeParse(id).success || !parsed.success) {
     errorRedirect("admin", "user-invalid");
   }
+  const unitNumbers = getAccountUnitNumbers(
+    parsed.data.role,
+    parsed.data.unitNumbers,
+  );
 
   const db = getDatabase();
   const [target] = await db
@@ -228,15 +270,32 @@ export async function updateUserAction(formData: FormData): Promise<void> {
     .limit(1);
   if (fiberOwner && !duplicate) errorRedirect("admin", "fibra-in-use");
 
-  await db
-    .update(users)
-    .set({
-      name: parsed.data.name,
-      fibra: parsed.data.fibra,
-      role: parsed.data.role,
-      unitNumber: parsed.data.unitNumber,
-    })
-    .where(eq(users.id, id));
+  const validUnits = await db
+    .select({ number: units.number })
+    .from(units)
+    .where(inArray(units.number, unitNumbers));
+  if (validUnits.length !== unitNumbers.length) {
+    errorRedirect("admin", "unit-invalid");
+  }
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(users)
+      .set({
+        name: parsed.data.name,
+        fibra: parsed.data.fibra,
+        role: parsed.data.role,
+        unitNumber: unitNumbers[0],
+      })
+      .where(eq(users.id, id));
+    await tx.delete(userUnits).where(eq(userUnits.userId, id));
+    await tx.insert(userUnits).values(
+      unitNumbers.map((unitNumber) => ({
+        userId: id,
+        unitNumber,
+      })),
+    );
+  });
   revalidatePath("/");
   redirect("/?tab=admin&notice=user-updated");
 }
@@ -471,7 +530,7 @@ export async function saveReviewAction(
   if (user.role === "admin" || user.unitNumber === null) {
     errorRedirect("kanban", "drivers-only");
   }
-  const unitNumber = user.unitNumber;
+  const primaryUnitNumber = user.unitNumber;
   const vehicleId = field(formData, "vehicleId");
   if (!z.string().uuid().safeParse(vehicleId).success) {
     errorRedirect("kanban", "vehicle-invalid");
@@ -492,6 +551,13 @@ export async function saveReviewAction(
     const shift = getShiftWindow(now);
 
     const reviewId = await db.transaction(async (tx) => {
+      const assignments = await tx
+        .select({ unitNumber: userUnits.unitNumber })
+        .from(userUnits)
+        .where(eq(userUnits.userId, user.id));
+      const allowedUnitNumbers = assignments.length
+        ? assignments.map((assignment) => assignment.unitNumber)
+        : [primaryUnitNumber];
       const [vehicle] = await tx
         .select()
         .from(vehicles)
@@ -499,7 +565,7 @@ export async function saveReviewAction(
           and(
             eq(vehicles.id, vehicleId),
             eq(vehicles.active, true),
-            eq(vehicles.unitNumber, user.unitNumber ?? -1),
+            inArray(vehicles.unitNumber, allowedUnitNumbers),
           ),
         )
         .for("update")
@@ -538,12 +604,23 @@ export async function saveReviewAction(
             and(
               eq(users.id, supervisorUserId),
               eq(users.role, "motorista"),
-              eq(users.unitNumber, unitNumber),
               eq(users.active, true),
             ),
           )
           .limit(1);
-        if (!supervisor) {
+        const [supervisorAssignment] = supervisor
+          ? await tx
+              .select({ userId: userUnits.userId })
+              .from(userUnits)
+              .where(
+                and(
+                  eq(userUnits.userId, supervisor.id),
+                  eq(userUnits.unitNumber, vehicle.unitNumber),
+                ),
+              )
+              .limit(1)
+          : [];
+        if (!supervisor || !supervisorAssignment) {
           throw new DomainError("O supervisor deve ser motorista ativo da mesma unidade.");
         }
         driverUserId = supervisor.id;
@@ -568,12 +645,23 @@ export async function saveReviewAction(
               and(
                 eq(users.id, internUserId),
                 eq(users.role, "estagiario"),
-                eq(users.unitNumber, unitNumber),
                 eq(users.active, true),
               ),
             )
             .limit(1);
-          if (!intern) {
+          const [internAssignment] = intern
+            ? await tx
+                .select({ userId: userUnits.userId })
+                .from(userUnits)
+                .where(
+                  and(
+                    eq(userUnits.userId, intern.id),
+                    eq(userUnits.unitNumber, vehicle.unitNumber),
+                  ),
+                )
+                .limit(1)
+            : [];
+          if (!intern || !internAssignment) {
             throw new DomainError("O estagiário deve pertencer à mesma unidade.");
           }
           internName = intern.name;
@@ -666,6 +754,7 @@ export async function saveFuelAction(formData: FormData): Promise<void> {
   if (user.role === "admin" || user.unitNumber === null) {
     errorRedirect("abastecimento", "drivers-only");
   }
+  const primaryUnitNumber = user.unitNumber;
   const vehicleId = field(formData, "vehicleId");
   if (!z.string().uuid().safeParse(vehicleId).success) {
     errorRedirect("abastecimento", "vehicle-invalid");
@@ -679,6 +768,13 @@ export async function saveFuelAction(formData: FormData): Promise<void> {
     const now = new Date();
 
     const fuelId = await db.transaction(async (tx) => {
+      const assignments = await tx
+        .select({ unitNumber: userUnits.unitNumber })
+        .from(userUnits)
+        .where(eq(userUnits.userId, user.id));
+      const allowedUnitNumbers = assignments.length
+        ? assignments.map((assignment) => assignment.unitNumber)
+        : [primaryUnitNumber];
       const [vehicle] = await tx
         .select()
         .from(vehicles)
@@ -686,7 +782,7 @@ export async function saveFuelAction(formData: FormData): Promise<void> {
           and(
             eq(vehicles.id, vehicleId),
             eq(vehicles.active, true),
-            eq(vehicles.unitNumber, user.unitNumber ?? -1),
+            inArray(vehicles.unitNumber, allowedUnitNumbers),
           ),
         )
         .for("update")

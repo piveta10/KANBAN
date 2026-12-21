@@ -17,6 +17,7 @@ import {
 import {
   getFuelHistory,
   getFuelMessage,
+  getAssignedUnitsForUser,
   getReviewHistory,
   getReviewMessage,
   getUnitPeople,
@@ -394,6 +395,14 @@ export default async function Home({
   const board = await getVehiclesForBoard(user);
   const isAdmin = user.role === "admin";
   const isDriver = user.role !== "admin";
+  const assignedUnits = isDriver
+    ? await getAssignedUnitsForUser(user.id)
+    : [];
+  const unitSummary = isAdmin
+    ? "Todas as unidades"
+    : assignedUnits.length
+      ? assignedUnits.map((unit) => unit.name).join(", ")
+      : `Unidade ${user.unitNumber}`;
   const currentShift = getShiftWindow(new Date());
   const reviewTarget = board.find(
     (vehicle) => vehicle.id === value(params, "review"),
@@ -402,8 +411,8 @@ export default async function Home({
     (vehicle) => vehicle.id === value(params, "vehicle"),
   );
   const unitPeople =
-    isDriver && user.unitNumber !== null
-      ? await getUnitPeople(user.unitNumber)
+    isDriver && reviewTarget
+      ? await getUnitPeople(reviewTarget.unitNumber)
       : [];
   const history =
     tab === "historico" ? await getReviewHistory(user, 100) : [];
@@ -446,7 +455,7 @@ export default async function Home({
             <Image src="/assets/img/brasao-bvj.png" alt="Brasão dos Bombeiros Voluntários de Joinville" width={44} height={48} priority />
             <div>
               <b>Bombeiros Voluntários</b>
-              <span>Joinville · {user.unitNumber ? `Unidade ${user.unitNumber}` : "Todas as unidades"}</span>
+              <span>Joinville · {unitSummary}</span>
             </div>
           </div>
           <div className="top-user">
@@ -486,7 +495,7 @@ export default async function Home({
           <section>
             <div className="title-row">
               <div><h1>Kanban de viaturas</h1><p>Plantão {currentShift.label} · 6:30 às 18:30 / 18:30 às 6:30</p></div>
-              {user.unitNumber && <span className="unit-pill">Unidade {user.unitNumber}</span>}
+              {isDriver && <span className="unit-pill">{unitSummary}</span>}
             </div>
             <div className="status-tabs" aria-label="Filtrar viaturas">
               {[
@@ -595,7 +604,7 @@ export default async function Home({
               <p><b>{user.name}</b></p>
               <p className="muted">
                 Fibra {user.fibra} · {user.role === "admin" ? "Administrador" : user.role === "motorista" ? "Motorista" : "Estagiário"}
-                {user.unitNumber ? ` · Unidade ${user.unitNumber}` : ""}
+                {isDriver ? ` · ${unitSummary}` : ""}
               </p>
               <PasswordChangeForm isForced={false} />
             </section>

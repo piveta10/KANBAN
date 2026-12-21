@@ -16,9 +16,9 @@ Este documento registra o comportamento e as decisões técnicas da aplicação 
 - Fibra é identificador único; login aceita Fibra numérica e senha com mínimo de quatro caracteres.
 - Senhas são armazenadas com bcrypt. Sessões usam token aleatório, guardam apenas o hash no banco e são entregues em cookie `HttpOnly`.
 - O Admin cadastra motoristas e estagiários. A senha temporária é a Fibra e a troca é obrigatória.
-- Cada conta não administrativa pertence a uma das dez unidades. Não há cadastro de novas unidades.
+- Motoristas podem pertencer a uma ou mais das dez unidades; estagiários pertencem a exatamente uma. Não há cadastro de novas unidades.
 - Um motorista pode incluir estagiário ativo da mesma unidade na revisão. Um estagiário autenticado precisa selecionar um motorista supervisor ativo da mesma unidade.
-- A leitura de históricos e as ações de cadastro/manutenção são autorizadas no servidor. Usuários não administrativos só acessam VTRs da sua unidade; seu histórico de revisão inclui registros em que foram responsáveis, motoristas ou estagiários. O histórico de abastecimento inclui os registros feitos pela própria conta.
+- A leitura de históricos e as ações de cadastro/manutenção são autorizadas no servidor. Usuários não administrativos só acessam VTRs das unidades atribuídas à conta; o motorista vê a frota combinada dessas unidades. Seu histórico de revisão inclui registros em que foram responsáveis, motoristas ou estagiários. O histórico de abastecimento inclui os registros feitos pela própria conta.
 - Ao redefinir senha ou desativar uma conta, as sessões correspondentes são invalidadas.
 
 ## Regras de negócio
@@ -54,7 +54,8 @@ Este documento registra o comportamento e as decisões técnicas da aplicação 
 | Tabela | Responsabilidade / campos essenciais |
 |---|---|
 | `units` | Dez unidades fixas: `number` e `name`. |
-| `users` | Nome, Fibra única, hash da senha, perfil (`admin`, `motorista`, `estagiario`), unidade, ativo e troca obrigatória da senha. Admin não tem unidade; as outras contas têm. |
+| `users` | Nome, Fibra única, hash da senha, perfil (`admin`, `motorista`, `estagiario`), unidade principal, ativo e troca obrigatória da senha. Admin não tem unidade; contas de motorista/estagiário mantêm uma unidade principal compatível com dados antigos. |
+| `user_units` | Vínculos de acesso por usuário e unidade, com chave única composta. A migração inicializa os vínculos existentes a partir de `users.unit_number`; motorista pode ter vários, estagiário exatamente um. |
 | `sessions` | Hash único do token, usuário, expiração e criação; nunca persistir o token em claro. |
 | `vehicles` | Unidade, nome único dentro da unidade, combustível, limite de abastecimento, manutenção, ativo e timestamps. |
 | `vehicle_readings` | Leituras imutáveis por VTR com KM, origem (`revisao` ou `abastecimento`), autor e timestamp. |
@@ -70,7 +71,7 @@ Valores monetários são inteiros em centavos; litros são inteiros em milésimo
 1. Recriar as tabelas, chaves estrangeiras, índices e unicidades acima; importar somente cadastros oficiais autorizados na implantação real.
 2. Preservar campos e semântica de cada registro; usar transações para gravar leitura + revisão + checklist, ou leitura + abastecimento. Bloquear a linha da VTR durante validação do KM para evitar gravações concorrentes inconsistentes.
 3. Implementar autenticação com `password_hash`/`password_verify`, sessões seguras no servidor e cookies `HttpOnly`, `Secure` em HTTPS e `SameSite`; nunca portar os hashes de sessão do protótipo como tokens em claro.
-4. Reproduzir verificações de perfil, unidade, estado ativo e associação motorista/estagiário no servidor, não só na interface.
+4. Reproduzir verificações de perfil, unidades atribuídas, estado ativo e associação motorista/estagiário na mesma unidade da VTR no servidor, não só na interface.
 5. Reimplementar o cálculo do plantão e as regras de KM/ARLA/combustível em funções de domínio independentes da interface; cobrir as fronteiras de 06:30 e 18:30 e os limites de 300, 100 e 200 km com testes.
 6. Manter a mensagem snapshot junto ao registro e fazer a ação de WhatsApp somente abrir a URL com o texto escapado; não inserir registro na ação de recriação.
 7. Validar o comportamento com o usuário na versão Neon antes de integrar a Escala. Definir separadamente o mapeamento oficial de Fibra, unidades, permissões e possíveis registros já existentes.

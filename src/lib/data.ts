@@ -10,6 +10,7 @@ import {
   reviews,
   units,
   users,
+  userUnits,
   vehicleReadings,
   vehicles,
   type User,
@@ -81,6 +82,14 @@ export async function getVehiclesForBoard(
 ): Promise<VehicleCard[]> {
   const db = getDatabase();
   const shift = getShiftWindow(now);
+  const assignedUnits =
+    user.role === "admin"
+      ? []
+      : await db
+          .select({ unitNumber: userUnits.unitNumber })
+          .from(userUnits)
+          .where(eq(userUnits.userId, user.id));
+  const allowedUnitNumbers = assignedUnits.map((unit) => unit.unitNumber);
   const baseQuery = db
     .select({
       id: vehicles.id,
@@ -99,7 +108,14 @@ export async function getVehiclesForBoard(
         ? eq(vehicles.active, true)
         : and(
             eq(vehicles.active, true),
-            eq(vehicles.unitNumber, user.unitNumber ?? -1),
+            inArray(
+              vehicles.unitNumber,
+              allowedUnitNumbers.length
+                ? allowedUnitNumbers
+                : user.unitNumber !== null
+                  ? [user.unitNumber]
+                  : [-1],
+            ),
           ),
     )
     .orderBy(units.number, vehicles.name);
@@ -321,7 +337,9 @@ export async function getFuelHistory(
 }
 
 export async function getUsersForAdmin() {
-  return getDatabase()
+  const db = getDatabase();
+  const [accounts, assignments] = await Promise.all([
+    db
     .select({
       id: users.id,
       name: users.name,
@@ -334,7 +352,34 @@ export async function getUsersForAdmin() {
     })
     .from(users)
     .leftJoin(units, eq(users.unitNumber, units.number))
-    .orderBy(users.role, users.name);
+    .orderBy(users.role, users.name),
+    db.select().from(userUnits),
+  ]);
+  const assignedByUser = new Map<string, number[]>();
+  for (const assignment of assignments) {
+    const assigned = assignedByUser.get(assignment.userId) ?? [];
+    assigned.push(assignment.unitNumber);
+    assignedByUser.set(assignment.userId, assigned);
+  }
+  return accounts.map((account) => ({
+    ...account,
+    unitNumbers:
+      assignedByUser.get(account.id) ??
+      (account.unitNumber === null ? [] : [account.unitNumber]),
+  }));
+}
+
+export async function getAssignedUnitsForUser(userId: string) {
+  const rows = await getDatabase()
+    .select({
+      number: units.number,
+      name: units.name,
+    })
+    .from(userUnits)
+    .innerJoin(units, eq(userUnits.unitNumber, units.number))
+    .where(eq(userUnits.userId, userId))
+    .orderBy(units.number);
+  return rows;
 }
 
 export async function getUnitPeople(unitNumber: number) {
@@ -346,7 +391,13 @@ export async function getUnitPeople(unitNumber: number) {
       role: users.role,
     })
     .from(users)
-    .where(and(eq(users.unitNumber, unitNumber), eq(users.active, true)))
+    .innerJoin(userUnits, eq(users.id, userUnits.userId))
+    .where(
+      and(
+        eq(userUnits.unitNumber, unitNumber),
+        eq(users.active, true),
+      ),
+    )
     .orderBy(users.name);
 }
 

@@ -22,6 +22,27 @@ export class DomainError extends Error {
   }
 }
 
+export function normalizeUserUnitNumbers(
+  role: "motorista" | "estagiario",
+  unitNumbers: number[],
+): number[] {
+  const uniqueNumbers = [...new Set(unitNumbers)];
+  if (
+    uniqueNumbers.length === 0 ||
+    uniqueNumbers.length !== unitNumbers.length ||
+    uniqueNumbers.some(
+      (unitNumber) =>
+        !Number.isInteger(unitNumber) || unitNumber < 1 || unitNumber > 10,
+    )
+  ) {
+    throw new DomainError("Selecione unidades válidas sem duplicação.");
+  }
+  if (role === "estagiario" && uniqueNumbers.length !== 1) {
+    throw new DomainError("Estagiário deve estar vinculado a apenas uma unidade.");
+  }
+  return uniqueNumbers.sort((left, right) => left - right);
+}
+
 type ZonedParts = {
   year: number;
   month: number;

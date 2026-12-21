@@ -5,6 +5,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -60,6 +61,22 @@ export const users = pgTable(
       "users_unit_required_for_non_admin",
       sql`(${table.role} = 'admin' AND ${table.unitNumber} IS NULL) OR (${table.role} <> 'admin' AND ${table.unitNumber} IS NOT NULL)`,
     ),
+  ],
+);
+
+export const userUnits = pgTable(
+  "user_units",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    unitNumber: integer("unit_number")
+      .notNull()
+      .references(() => units.number),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.unitNumber] }),
+    index("user_units_unit_user_idx").on(table.unitNumber, table.userId),
   ],
 );
 
