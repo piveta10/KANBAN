@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import {
+  calculateFuelMetrics,
+  calculateReviewKm,
+  getShiftWindow,
+  parseCurrencyCents,
+  parseLitersMilli,
+} from "../src/lib/domain";
+
+describe("plantão de Joinville", () => {
+  it("troca de plantão exatamente às 6:30 e 18:30", () => {
+    const beforeDay = getShiftWindow(new Date("2026-12-21T09:29:00Z"));
+    const day = getShiftWindow(new Date("2026-12-21T09:30:00Z"));
+    const beforeNight = getShiftWindow(new Date("2026-12-21T21:29:00Z"));
+    const night = getShiftWindow(new Date("2026-12-21T21:30:00Z"));
+
+    expect(beforeDay.start.toISOString()).toBe("2026-12-20T21:30:00.000Z");
+    expect(day.start.toISOString()).toBe("2026-12-21T09:30:00.000Z");
+    expect(beforeNight.label).toBe("diurno");
+    expect(night.start.toISOString()).toBe("2026-12-21T21:30:00.000Z");
+    expect(night.end.toISOString()).toBe("2026-12-22T09:30:00.000Z");
+  });
+});
+
+describe("revisão e hodômetro", () => {
+  it("calcula KM rodado e só avisa quando passa de 300 km", () => {
+    expect(calculateReviewKm(1300, 1000)).toEqual({
+      kmDriven: 300,
+      over300KmWarning: false,
+    });
+    expect(calculateReviewKm(1301, 1000).over300KmWarning).toBe(true);
+    expect(calculateReviewKm(500, null).kmDriven).toBeNull();
+  });
+
+  it("rejeita uma leitura menor que a última registrada", () => {
+    expect(() => calculateReviewKm(999, 1000)).toThrow(
+      "O KM atual não pode ser menor que a última leitura.",
+    );
+  });
+});
+
+describe("abastecimento", () => {
+  it("calcula distância, consumo e alerta pelo limite específico da VTR", () => {
+    expect(
+      calculateFuelMetrics({
+        currentKm: 1200,
+        lastVehicleKm: 1150,
+        lastRefuelKm: 1100,
+        litersMilli: 25000,
+        refuelLimitKm: 100,
+      }),
+    ).toEqual({
+      kmSinceLastRefuel: 100,
+      averageKmPerLiter: 4,
+      refuelWarning: true,
+    });
+  });
+
+  it("não inventa média no primeiro abastecimento e rejeita KM regressivo", () => {
+    expect(
+      calculateFuelMetrics({
+        currentKm: 1200,
+        lastVehicleKm: 1150,
+        lastRefuelKm: null,
+        litersMilli: 30000,
+        refuelLimitKm: 200,
+      }).averageKmPerLiter,
+    ).toBeNull();
+    expect(() =>
+      calculateFuelMetrics({
+        currentKm: 1100,
+        lastVehicleKm: 1150,
+        lastRefuelKm: null,
+        litersMilli: 30000,
+        refuelLimitKm: 200,
+      }),
+    ).toThrow("O KM atual não pode ser menor que a última leitura.");
+  });
+
+  it("interpreta litros e moeda em formatos brasileiros", () => {
+    expect(parseLitersMilli("60,5")).toBe(60500);
+    expect(parseCurrencyCents("R$ 1.234,56")).toBe(123456);
+    expect(parseCurrencyCents("342.00")).toBe(34200);
+  });
+});
