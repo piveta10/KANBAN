@@ -16,6 +16,8 @@ Este documento registra o comportamento e as decisões técnicas da aplicação 
 - Fibra é identificador único; login aceita Fibra numérica e senha com mínimo de quatro caracteres.
 - Senhas são armazenadas com bcrypt. Sessões usam token aleatório, guardam apenas o hash no banco e são entregues em cookie `HttpOnly`.
 - O Admin cadastra motoristas e estagiários. A senha temporária é a Fibra e a troca é obrigatória.
+- A conta Admin também pode registrar revisões e abastecimentos em qualquer unidade; os registros identificam a conta Admin como responsável e os recursos administrativos permanecem disponíveis.
+- No painel Admin, os indicadores da frota permanecem visíveis enquanto usuários, frota e históricos são organizados em submenus. O Admin pode editar nome, Fibra e unidades de contas de motorista/estagiário; a redefinição de senha restaura a senha para a Fibra e exige troca no próximo acesso.
 - Motoristas podem pertencer a uma ou mais das dez unidades; estagiários pertencem a exatamente uma. Não há cadastro de novas unidades.
 - Um motorista pode incluir estagiário ativo da mesma unidade na revisão. Um estagiário autenticado precisa selecionar um motorista supervisor ativo da mesma unidade.
 - A leitura de históricos e as ações de cadastro/manutenção são autorizadas no servidor. Usuários não administrativos só acessam VTRs das unidades atribuídas à conta; o motorista vê a frota combinada dessas unidades. Seu histórico de revisão inclui registros em que foram responsáveis, motoristas ou estagiários. O histórico de abastecimento inclui os registros feitos pela própria conta.
@@ -54,7 +56,7 @@ Este documento registra o comportamento e as decisões técnicas da aplicação 
 | Tabela | Responsabilidade / campos essenciais |
 |---|---|
 | `units` | Dez unidades fixas: `number` e `name`. |
-| `users` | Nome, Fibra única, hash da senha, perfil (`admin`, `motorista`, `estagiario`), unidade principal, ativo e troca obrigatória da senha. Admin não tem unidade; contas de motorista/estagiário mantêm uma unidade principal compatível com dados antigos. |
+| `users` | Nome, Fibra única, hash da senha, perfil (`admin`, `motorista`, `estagiario`), unidade principal, ativo e troca obrigatória da senha. Admin não tem unidade própria, mas pode operar em todas; contas de motorista/estagiário mantêm uma unidade principal compatível com dados antigos. |
 | `user_units` | Vínculos de acesso por usuário e unidade, com chave única composta. A migração inicializa os vínculos existentes a partir de `users.unit_number`; motorista pode ter vários, estagiário exatamente um. |
 | `sessions` | Hash único do token, usuário, expiração e criação; nunca persistir o token em claro. |
 | `vehicles` | Unidade, nome único dentro da unidade, combustível, limite de abastecimento, manutenção, ativo e timestamps. |

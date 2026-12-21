@@ -98,6 +98,17 @@ function SetupRequired() {
   );
 }
 
+function getAdminSection(section: string): AdminSection {
+  switch (section) {
+    case "users":
+    case "fleet":
+    case "history":
+      return section;
+    default:
+      return "overview";
+  }
+}
+
 function SignedOut({ error }: { error: string }) {
   return (
     <main className="login-screen">
@@ -133,10 +144,10 @@ function StatusBadge({ status }: { status: "disponivel" | "revisada" | "manutenc
 
 function VehicleCard({
   vehicle,
-  isDriver,
+  canOperate,
 }: {
   vehicle: Awaited<ReturnType<typeof getVehiclesForBoard>>[number];
-  isDriver: boolean;
+  canOperate: boolean;
 }) {
   return (
     <article className="vehicle-card">
@@ -156,7 +167,7 @@ function VehicleCard({
       {vehicle.fuelWarning && (
         <p className="notice">Atingiu {vehicle.refuelLimitKm} km desde o último abastecimento. Programe o abastecimento.</p>
       )}
-      {isDriver && vehicle.status !== "manutencao" && (
+      {canOperate && vehicle.status !== "manutencao" && (
         <div className="form-actions">
           <Link className="btn small" href={`/?tab=kanban&review=${vehicle.id}`}>Revisar VTR</Link>
           <Link className="btn secondary small" href={`/?tab=abastecimento&vehicle=${vehicle.id}`}>Abastecer</Link>
@@ -210,16 +221,31 @@ function HistoryCard({
   );
 }
 
-async function AdminPanel({ filters }: { filters: HistoryFilters }) {
-  const [unitList, accountList, fleet, board, reviewHistory, fuelHistory] =
-    await Promise.all([
-      getUnits(),
-      getUsersForAdmin(),
-      getVehiclesForAdmin(),
-      getVehiclesForBoard({ id: "", role: "admin", unitNumber: null }),
-      getReviewHistory({ id: "", role: "admin" }, 30, filters),
-      getFuelHistory({ id: "", role: "admin" }, 30, filters),
-    ]);
+type AdminSection = "overview" | "users" | "fleet" | "history";
+
+async function AdminPanel({
+  filters,
+  section,
+}: {
+  filters: HistoryFilters;
+  section: AdminSection;
+}) {
+  const [unitList, fleet, board] = await Promise.all([
+    getUnits(),
+    getVehiclesForAdmin(),
+    getVehiclesForBoard({ id: "", role: "admin", unitNumber: null }),
+  ]);
+  const [accountList, reviewHistory, fuelHistory] = await Promise.all([
+    section === "users" || section === "history"
+      ? getUsersForAdmin()
+      : Promise.resolve([]),
+    section === "history"
+      ? getReviewHistory({ id: "", role: "admin" }, 30, filters)
+      : Promise.resolve([]),
+    section === "history"
+      ? getFuelHistory({ id: "", role: "admin" }, 30, filters)
+      : Promise.resolve([]),
+  ]);
 
   const availableCount = board.filter((vehicle) => vehicle.status === "disponivel").length;
   const reviewedCount = board.filter((vehicle) => vehicle.status === "revisada").length;
@@ -227,114 +253,156 @@ async function AdminPanel({ filters }: { filters: HistoryFilters }) {
     (vehicle) => vehicle.active && vehicle.maintenanceAt,
   ).length;
   const inactiveCount = fleet.filter((vehicle) => !vehicle.active).length;
+  const sectionLinks: Array<{ id: AdminSection; label: string }> = [
+    { id: "overview", label: "Visão geral" },
+    { id: "users", label: "Motoristas e estagiários" },
+    { id: "fleet", label: "Frota e VTRs" },
+    { id: "history", label: "Históricos" },
+  ];
 
   return (
-    <section>
-      <div className="title-row">
-        <div><h1>Painel Admin</h1><p>Resumo da frota · todas as unidades</p></div>
-      </div>
-      <div className="kpi-grid">
-        <div className="kpi"><span>Disponíveis</span><b>{availableCount}</b></div>
-        <div className="kpi green"><span>Revisadas no plantão</span><b>{reviewedCount}</b></div>
-        <div className="kpi red"><span>Em manutenção</span><b>{maintenanceCount}</b></div>
-        <div className="kpi"><span>Inativas</span><b>{inactiveCount}</b></div>
-      </div>
-      <section className="card">
-        <h2>Frota por unidade</h2>
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Unidade</th><th>Disponíveis</th><th>Revisadas no plantão</th><th>Em manutenção</th></tr></thead>
-            <tbody>
-              {unitList.map((unit) => {
-                const inUnit = board.filter((vehicle) => vehicle.unitNumber === unit.number);
-                return (
-                  <tr key={unit.number}>
-                    <td>{unit.name}</td>
-                    <td>{inUnit.filter((vehicle) => vehicle.status === "disponivel").length}</td>
-                    <td>{inUnit.filter((vehicle) => vehicle.status === "revisada").length}</td>
-                    <td>{inUnit.filter((vehicle) => vehicle.status === "manutencao").length}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <CreateUserForm units={unitList} />
-      <section className="card">
-        <h2>Contas cadastradas</h2>
-        {accountList.map((account) => (
-          <UserEditForm key={account.id} user={account} units={unitList} />
-        ))}
-        {accountList.length === 0 && <p className="muted">Nenhuma conta cadastrada.</p>}
-      </section>
-      <CreateVehicleForm units={unitList} />
-      <section className="card">
-        <h2>Gerenciar VTRs</h2>
-        {fleet.map((vehicle) => (
-          <VehicleAdminForm key={vehicle.id} vehicle={vehicle} units={unitList} />
-        ))}
-        {fleet.length === 0 && <p className="muted">Nenhuma VTR cadastrada. Adicione a frota de teste acima.</p>}
-      </section>
-      <section className="card">
-        <form className="form" action="/" method="get">
-          <input type="hidden" name="tab" value="admin" />
+    <section className="admin-panel">
+      <div className="admin-sticky">
+        <div className="admin-overview">
           <div className="title-row">
-            <div><h2>Filtrar históricos</h2><p>Por unidade, VTR e motorista que registrou</p></div>
+            <div><h1>Painel Admin</h1><p>Resumo da frota · todas as unidades</p></div>
           </div>
-          <div className="form-grid two">
-            <div>
-              <label className="field-label" htmlFor="historyUnit">Unidade</label>
-              <select id="historyUnit" name="unit" defaultValue={filters.unitNumber ?? ""}>
-                <option value="">Todas</option>
-                {unitList.map((unit) => <option key={unit.number} value={unit.number}>{unit.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="field-label" htmlFor="historyVehicle">VTR</label>
-              <select id="historyVehicle" name="vehicle" defaultValue={filters.vehicleId ?? ""}>
-                <option value="">Todas</option>
-                {fleet.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name} · {vehicle.unitName}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="field-label" htmlFor="historyDriver">Motorista / estagiário relacionado</label>
-              <select id="historyDriver" name="driver" defaultValue={filters.userId ?? ""}>
-                <option value="">Todos</option>
-                {accountList.filter((account) => account.role !== "admin").map((account) => (
-                  <option key={account.id} value={account.id}>{account.name} · Fibra {account.fibra}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="form-actions">
-            <button className="btn small" type="submit">Aplicar filtros</button>
-            <Link className="btn secondary small" href="/?tab=admin">Limpar</Link>
-          </div>
-        </form>
-      </section>
-      <section className="card">
-        <div className="title-row">
-          <div><h2>Histórico de revisões</h2><p>Até 30 lançamentos recentes com os filtros selecionados</p></div>
-          <div className="history-actions">
-            <ExportButton kind="reviews" format="pdf" label="PDF" filters={filters} />
-            <ExportButton kind="reviews" format="xlsx" label="Excel" filters={filters} />
+          <div className="kpi-grid">
+            <div className="kpi"><span>Disponíveis</span><b>{availableCount}</b></div>
+            <div className="kpi green"><span>Revisadas no plantão</span><b>{reviewedCount}</b></div>
+            <div className="kpi red"><span>Em manutenção</span><b>{maintenanceCount}</b></div>
+            <div className="kpi"><span>Inativas</span><b>{inactiveCount}</b></div>
           </div>
         </div>
-        {reviewHistory.map((row) => <HistoryCard key={row.id} kind="review" row={row} />)}
-        {reviewHistory.length === 0 && <p className="muted">Ainda não há revisões.</p>}
-      </section>
-      <section className="card">
-        <div className="title-row">
-          <div><h2>Histórico de abastecimentos</h2><p>Até 30 lançamentos recentes com os filtros selecionados</p></div>
-          <div className="history-actions">
-            <ExportButton kind="fuel" format="pdf" label="PDF" filters={filters} />
-            <ExportButton kind="fuel" format="xlsx" label="Excel" filters={filters} />
+        <nav className="admin-subnav" aria-label="Seções do painel administrativo">
+          {sectionLinks.map((item) => (
+            <Link
+              key={item.id}
+              className={`admin-subnav-link ${section === item.id ? "active" : ""}`}
+              href={`/?tab=admin&adminSection=${item.id}`}
+              aria-current={section === item.id ? "page" : undefined}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+      {section === "overview" && (
+        <section className="card">
+          <h2>Frota por unidade</h2>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Unidade</th><th>Disponíveis</th><th>Revisadas no plantão</th><th>Em manutenção</th></tr></thead>
+              <tbody>
+                {unitList.map((unit) => {
+                  const inUnit = board.filter((vehicle) => vehicle.unitNumber === unit.number);
+                  return (
+                    <tr key={unit.number}>
+                      <td>{unit.name}</td>
+                      <td>{inUnit.filter((vehicle) => vehicle.status === "disponivel").length}</td>
+                      <td>{inUnit.filter((vehicle) => vehicle.status === "revisada").length}</td>
+                      <td>{inUnit.filter((vehicle) => vehicle.status === "manutencao").length}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        </div>
-        {fuelHistory.map((row) => <HistoryCard key={row.id} kind="fuel" row={row} />)}
-        {fuelHistory.length === 0 && <p className="muted">Ainda não há abastecimentos.</p>}
-      </section>
+        </section>
+      )}
+      {section === "users" && (
+        <>
+          <CreateUserForm units={unitList} />
+          <section className="card">
+            <h2>Motoristas e estagiários</h2>
+            <p className="hint">Edite nome, Fibra e unidades vinculadas. Para recuperar acesso, redefina a senha para a Fibra; a pessoa deverá criar uma nova senha no próximo login.</p>
+            {accountList
+              .filter((account) => account.role !== "admin")
+              .map((account) => (
+                <UserEditForm key={account.id} user={account} units={unitList} />
+              ))}
+            {accountList.filter((account) => account.role !== "admin").length === 0 && (
+              <p className="muted">Nenhum motorista ou estagiário cadastrado.</p>
+            )}
+          </section>
+        </>
+      )}
+      {section === "fleet" && (
+        <>
+          <CreateVehicleForm units={unitList} />
+          <section className="card">
+            <h2>Gerenciar VTRs</h2>
+            {fleet.map((vehicle) => (
+              <VehicleAdminForm key={vehicle.id} vehicle={vehicle} units={unitList} />
+            ))}
+            {fleet.length === 0 && <p className="muted">Nenhuma VTR cadastrada. Adicione a frota de teste acima.</p>}
+          </section>
+        </>
+      )}
+      {section === "history" && (
+        <>
+          <section className="card">
+            <form className="form" action="/" method="get">
+              <input type="hidden" name="tab" value="admin" />
+              <input type="hidden" name="adminSection" value="history" />
+              <div className="title-row">
+                <div><h2>Filtrar históricos</h2><p>Por unidade, VTR e motorista que registrou</p></div>
+              </div>
+              <div className="form-grid two">
+                <div>
+                  <label className="field-label" htmlFor="historyUnit">Unidade</label>
+                  <select id="historyUnit" name="unit" defaultValue={filters.unitNumber ?? ""}>
+                    <option value="">Todas</option>
+                    {unitList.map((unit) => <option key={unit.number} value={unit.number}>{unit.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="historyVehicle">VTR</label>
+                  <select id="historyVehicle" name="vehicle" defaultValue={filters.vehicleId ?? ""}>
+                    <option value="">Todas</option>
+                    {fleet.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name} · {vehicle.unitName}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label" htmlFor="historyDriver">Motorista / estagiário relacionado</label>
+                  <select id="historyDriver" name="driver" defaultValue={filters.userId ?? ""}>
+                    <option value="">Todos</option>
+                    {accountList.filter((account) => account.role !== "admin").map((account) => (
+                      <option key={account.id} value={account.id}>{account.name} · Fibra {account.fibra}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="form-actions">
+                <button className="btn small" type="submit">Aplicar filtros</button>
+                <Link className="btn secondary small" href="/?tab=admin&adminSection=history">Limpar</Link>
+              </div>
+            </form>
+          </section>
+          <section className="card">
+            <div className="title-row">
+              <div><h2>Histórico de revisões</h2><p>Até 30 lançamentos recentes com os filtros selecionados</p></div>
+              <div className="history-actions">
+                <ExportButton kind="reviews" format="pdf" label="PDF" filters={filters} />
+                <ExportButton kind="reviews" format="xlsx" label="Excel" filters={filters} />
+              </div>
+            </div>
+            {reviewHistory.map((row) => <HistoryCard key={row.id} kind="review" row={row} />)}
+            {reviewHistory.length === 0 && <p className="muted">Ainda não há revisões.</p>}
+          </section>
+          <section className="card">
+            <div className="title-row">
+              <div><h2>Histórico de abastecimentos</h2><p>Até 30 lançamentos recentes com os filtros selecionados</p></div>
+              <div className="history-actions">
+                <ExportButton kind="fuel" format="pdf" label="PDF" filters={filters} />
+                <ExportButton kind="fuel" format="xlsx" label="Excel" filters={filters} />
+              </div>
+            </div>
+            {fuelHistory.map((row) => <HistoryCard key={row.id} kind="fuel" row={row} />)}
+            {fuelHistory.length === 0 && <p className="muted">Ainda não há abastecimentos.</p>}
+          </section>
+        </>
+      )}
     </section>
   );
 }
@@ -374,6 +442,7 @@ export default async function Home({
   if (!user) return <SignedOut error={error} />;
 
   const tab = value(params, "tab") || "kanban";
+  const adminSection = getAdminSection(value(params, "adminSection"));
   const notice = noticeMessages[value(params, "notice")] ?? "";
   if (user.forcePasswordChange) {
     return (
@@ -394,8 +463,9 @@ export default async function Home({
 
   const board = await getVehiclesForBoard(user);
   const isAdmin = user.role === "admin";
-  const isDriver = user.role !== "admin";
-  const assignedUnits = isDriver
+  const canOperateVtr =
+    isAdmin || user.role === "motorista" || user.role === "estagiario";
+  const assignedUnits = !isAdmin
     ? await getAssignedUnitsForUser(user.id)
     : [];
   const unitSummary = isAdmin
@@ -411,7 +481,7 @@ export default async function Home({
     (vehicle) => vehicle.id === value(params, "vehicle"),
   );
   const unitPeople =
-    isDriver && reviewTarget
+    canOperateVtr && reviewTarget
       ? await getUnitPeople(reviewTarget.unitNumber)
       : [];
   const history =
@@ -467,7 +537,7 @@ export default async function Home({
 
       <nav className="tabbar" aria-label="Navegação principal">
         <Link className={`tab ${tab === "kanban" ? "active" : ""}`} href="/?tab=kanban"><span className="tab-icon">▦</span><span>Kanban</span></Link>
-        {isDriver && <Link className={`tab ${tab === "abastecimento" ? "active" : ""}`} href="/?tab=abastecimento"><span className="tab-icon">⛽</span><span>Abastecimento</span></Link>}
+        {canOperateVtr && <Link className={`tab ${tab === "abastecimento" ? "active" : ""}`} href="/?tab=abastecimento"><span className="tab-icon">⛽</span><span>Abastecimento</span></Link>}
         <Link className={`tab ${tab === "historico" ? "active" : ""}`} href="/?tab=historico"><span className="tab-icon">◷</span><span>Histórico</span></Link>
         {isAdmin && <Link className={`tab ${tab === "admin" ? "active" : ""}`} href="/?tab=admin"><span className="tab-icon">◈</span><span>Admin</span></Link>}
         <Link className={`tab ${tab === "perfil" ? "active" : ""}`} href="/?tab=perfil"><span className="tab-icon">◉</span><span>Perfil</span></Link>
@@ -495,7 +565,7 @@ export default async function Home({
           <section>
             <div className="title-row">
               <div><h1>Kanban de viaturas</h1><p>Plantão {currentShift.label} · 6:30 às 18:30 / 18:30 às 6:30</p></div>
-              {isDriver && <span className="unit-pill">{unitSummary}</span>}
+              {canOperateVtr && <span className="unit-pill">{unitSummary}</span>}
             </div>
             <div className="status-tabs" aria-label="Filtrar viaturas">
               {[
@@ -513,7 +583,7 @@ export default async function Home({
                 </Link>
               ))}
             </div>
-            {reviewTarget && isDriver && (
+            {reviewTarget && canOperateVtr && (
               <ReviewForm
                 vehicleId={reviewTarget.id}
                 vehicleName={reviewTarget.name}
@@ -532,7 +602,7 @@ export default async function Home({
             {visibleVehicles.length ? (
               <div className="vehicle-grid">
                 {visibleVehicles.map((vehicle) => (
-                  <VehicleCard key={vehicle.id} vehicle={vehicle} isDriver={isDriver} />
+                  <VehicleCard key={vehicle.id} vehicle={vehicle} canOperate={canOperateVtr} />
                 ))}
               </div>
             ) : (
@@ -550,7 +620,7 @@ export default async function Home({
           </section>
         )}
 
-        {tab === "abastecimento" && isDriver && (
+        {tab === "abastecimento" && canOperateVtr && (
           <section>
             <div className="title-row"><div><h1>Abastecimento</h1><p>Registro separado da revisão</p></div></div>
             {fuelTarget ? (
@@ -595,7 +665,9 @@ export default async function Home({
           </section>
         )}
 
-        {tab === "admin" && isAdmin && <AdminPanel filters={adminFilters} />}
+        {tab === "admin" && isAdmin && (
+          <AdminPanel filters={adminFilters} section={adminSection} />
+        )}
 
         {tab === "perfil" && (
           <section>
@@ -604,7 +676,7 @@ export default async function Home({
               <p><b>{user.name}</b></p>
               <p className="muted">
                 Fibra {user.fibra} · {user.role === "admin" ? "Administrador" : user.role === "motorista" ? "Motorista" : "Estagiário"}
-                {isDriver ? ` · ${unitSummary}` : ""}
+                {canOperateVtr ? ` · ${unitSummary}` : ""}
               </p>
               <PasswordChangeForm isForced={false} />
             </section>

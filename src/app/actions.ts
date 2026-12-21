@@ -18,6 +18,7 @@ import {
   calculateFuelMetrics,
   calculateReviewKm,
   DomainError,
+  getOperationalUnitNumbers,
   getShiftWindow,
   normalizeUserUnitNumbers,
   parseCurrencyCents,
@@ -70,6 +71,14 @@ function errorRedirect(
   const params = new URLSearchParams({ tab, error: code });
   if (focusId) params.set("focus", focusId);
   redirect(`/?${params.toString()}`);
+}
+
+function adminReturnPath(formData: FormData, notice: string): never {
+  const requestedSection = field(formData, "adminSection");
+  const section = ["users", "fleet", "history"].includes(requestedSection)
+    ? requestedSection
+    : "overview";
+  redirect(`/?tab=admin&adminSection=${section}&notice=${notice}`);
 }
 
 async function requireUser() {
@@ -229,7 +238,7 @@ export async function createUserAction(formData: FormData): Promise<void> {
   });
 
   revalidatePath("/");
-  redirect("/?tab=admin&notice=user-created");
+  adminReturnPath(formData, "user-created");
 }
 
 export async function updateUserAction(formData: FormData): Promise<void> {
@@ -297,7 +306,7 @@ export async function updateUserAction(formData: FormData): Promise<void> {
     );
   });
   revalidatePath("/");
-  redirect("/?tab=admin&notice=user-updated");
+  adminReturnPath(formData, "user-updated");
 }
 
 export async function toggleUserActiveAction(
@@ -324,7 +333,7 @@ export async function toggleUserActiveAction(
     await getDatabase().delete(sessions).where(eq(sessions.userId, id));
   }
   revalidatePath("/");
-  redirect("/?tab=admin&notice=user-updated");
+  adminReturnPath(formData, "user-updated");
 }
 
 export async function resetUserPasswordAction(
@@ -352,7 +361,7 @@ export async function resetUserPasswordAction(
     .where(eq(users.id, id));
   await getDatabase().delete(sessions).where(eq(sessions.userId, id));
   revalidatePath("/");
-  redirect("/?tab=admin&notice=password-reset");
+  adminReturnPath(formData, "password-reset");
 }
 
 const vehicleInput = z.object({
@@ -527,10 +536,9 @@ export async function saveReviewAction(
   formData: FormData,
 ): Promise<void> {
   const user = await requireUser();
-  if (user.role === "admin" || user.unitNumber === null) {
+  if (user.role !== "admin" && user.unitNumber === null) {
     errorRedirect("kanban", "drivers-only");
   }
-  const primaryUnitNumber = user.unitNumber;
   const vehicleId = field(formData, "vehicleId");
   if (!z.string().uuid().safeParse(vehicleId).success) {
     errorRedirect("kanban", "vehicle-invalid");
@@ -551,13 +559,23 @@ export async function saveReviewAction(
     const shift = getShiftWindow(now);
 
     const reviewId = await db.transaction(async (tx) => {
-      const assignments = await tx
-        .select({ unitNumber: userUnits.unitNumber })
-        .from(userUnits)
-        .where(eq(userUnits.userId, user.id));
-      const allowedUnitNumbers = assignments.length
-        ? assignments.map((assignment) => assignment.unitNumber)
-        : [primaryUnitNumber];
+      const allUnits =
+        user.role === "admin"
+          ? await tx.select({ number: units.number }).from(units)
+          : [];
+      const assignments =
+        user.role === "admin"
+          ? []
+          : await tx
+              .select({ unitNumber: userUnits.unitNumber })
+              .from(userUnits)
+              .where(eq(userUnits.userId, user.id));
+      const allowedUnitNumbers = getOperationalUnitNumbers(
+        user.role,
+        allUnits.map((unit) => unit.number),
+        assignments.map((assignment) => assignment.unitNumber),
+        user.unitNumber,
+      );
       const [vehicle] = await tx
         .select()
         .from(vehicles)
@@ -751,10 +769,9 @@ export async function saveReviewAction(
 
 export async function saveFuelAction(formData: FormData): Promise<void> {
   const user = await requireUser();
-  if (user.role === "admin" || user.unitNumber === null) {
+  if (user.role !== "admin" && user.unitNumber === null) {
     errorRedirect("abastecimento", "drivers-only");
   }
-  const primaryUnitNumber = user.unitNumber;
   const vehicleId = field(formData, "vehicleId");
   if (!z.string().uuid().safeParse(vehicleId).success) {
     errorRedirect("abastecimento", "vehicle-invalid");
@@ -768,13 +785,23 @@ export async function saveFuelAction(formData: FormData): Promise<void> {
     const now = new Date();
 
     const fuelId = await db.transaction(async (tx) => {
-      const assignments = await tx
-        .select({ unitNumber: userUnits.unitNumber })
-        .from(userUnits)
-        .where(eq(userUnits.userId, user.id));
-      const allowedUnitNumbers = assignments.length
-        ? assignments.map((assignment) => assignment.unitNumber)
-        : [primaryUnitNumber];
+      const allUnits =
+        user.role === "admin"
+          ? await tx.select({ number: units.number }).from(units)
+          : [];
+      const assignments =
+        user.role === "admin"
+          ? []
+          : await tx
+              .select({ unitNumber: userUnits.unitNumber })
+              .from(userUnits)
+              .where(eq(userUnits.userId, user.id));
+      const allowedUnitNumbers = getOperationalUnitNumbers(
+        user.role,
+        allUnits.map((unit) => unit.number),
+        assignments.map((assignment) => assignment.unitNumber),
+        user.unitNumber,
+      );
       const [vehicle] = await tx
         .select()
         .from(vehicles)

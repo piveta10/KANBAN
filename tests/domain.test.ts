@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculateFuelMetrics,
   calculateReviewKm,
+  getOperationalUnitNumbers,
   getShiftWindow,
   normalizeUserUnitNumbers,
   parseCurrencyCents,
@@ -24,6 +25,12 @@ describe("plantão de Joinville", () => {
 });
 
 describe("unidades vinculadas a contas", () => {
+  it("permite ao Admin operar em todas as unidades", () => {
+    expect(
+      getOperationalUnitNumbers("admin", [1, 2, 3], [], null),
+    ).toEqual([1, 2, 3]);
+  });
+
   it("permite várias unidades ao motorista e as normaliza", () => {
     expect(normalizeUserUnitNumbers("motorista", [4, 2])).toEqual([2, 4]);
   });

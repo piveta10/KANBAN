@@ -22,6 +22,17 @@ export class DomainError extends Error {
   }
 }
 
+export function getOperationalUnitNumbers(
+  role: "admin" | "motorista" | "estagiario",
+  allUnitNumbers: number[],
+  assignedUnitNumbers: number[],
+  primaryUnitNumber: number | null,
+): number[] {
+  if (role === "admin") return allUnitNumbers;
+  if (assignedUnitNumbers.length) return assignedUnitNumbers;
+  return primaryUnitNumber === null ? [] : [primaryUnitNumber];
+}
+
 export function normalizeUserUnitNumbers(
   role: "motorista" | "estagiario",
   unitNumbers: number[],

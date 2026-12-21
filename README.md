@@ -49,6 +49,8 @@ npm run build
 
 - São criadas apenas `Unidade 1` a `Unidade 10`; a frota inicia vazia. O Admin cadastra VTRs, combustível (gasolina ou diesel S10) e limite de abastecimento (100 ou 200 km).
 - O Admin pode vincular um motorista a várias unidades; estagiários permanecem vinculados a uma unidade. O motorista vê as VTRs de todas as unidades atribuídas.
+- A conta Admin também pode registrar revisões e abastecimentos em VTRs de qualquer unidade, sem perder as funções administrativas; o lançamento fica em nome da conta autenticada.
+- O painel Admin mantém os indicadores gerais visíveis e separa usuários, frota e históricos em submenus. Em “Motoristas e estagiários”, o Admin edita nome, Fibra e unidades; a redefinição restaura a senha para a Fibra e exige troca no próximo acesso.
 - O limite da VTR alerta para abastecer quando a leitura atingir a distância desde o último abastecimento. A primeira leitura de abastecimento não inventa distância nem média.
 - Revisões e abastecimentos geram lançamentos separados e imutáveis no histórico; os textos WhatsApp são preservados no lançamento para recriação sem novo registro.
 - Consulte `docs/PORTABILIDADE.md` para regras, estrutura de dados, variáveis e adaptação futura a PHP 8/MySQL.

@@ -468,6 +468,7 @@ export function CreateUserForm({
 }) {
   return (
     <form className="card form" action={createUserAction}>
+      <input type="hidden" name="adminSection" value="users" />
       <h2>Cadastrar motorista ou estagiário</h2>
       <p className="hint">
         A senha inicial será a Fibra. A pessoa deverá alterá-la ao entrar pela primeira vez.
@@ -536,6 +537,7 @@ export function UserEditForm({
     <div className="card form">
       <form action={updateUserAction}>
         <input type="hidden" name="userId" value={user.id} />
+        <input type="hidden" name="adminSection" value="users" />
         <div className="form-grid two">
           <div>
             <label className="field-label">Nome</label>
@@ -572,17 +574,20 @@ export function UserEditForm({
       <div className="form-actions">
         <form action={toggleUserActiveAction}>
           <input type="hidden" name="userId" value={user.id} />
+          <input type="hidden" name="adminSection" value="users" />
           <button className="btn secondary small" type="submit">
             {user.active ? "Desativar conta" : "Reativar conta"}
           </button>
         </form>
         <form action={resetUserPasswordAction}>
           <input type="hidden" name="userId" value={user.id} />
+          <input type="hidden" name="adminSection" value="users" />
           <button className="btn secondary small" type="submit">Redefinir senha para Fibra</button>
         </form>
         {user.forcePasswordChange && (
           <span className="hint">Troca de senha pendente</span>
         )}
+        <p className="hint">A redefinição restaura a senha para a Fibra e exige uma nova senha no próximo acesso.</p>
       </div>
     </div>
   );
