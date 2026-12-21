@@ -35,11 +35,20 @@ export function getOperationalUnitNumbers(
 
 export function canManageUserAccount(input: {
   actorIsMasterAdmin: boolean;
+  actorId?: string;
   targetIsMasterAdmin: boolean;
+  targetId?: string;
   targetRole: "admin" | "motorista" | "estagiario";
   requestedRole?: "admin" | "motorista" | "estagiario";
 }): boolean {
-  if (input.targetIsMasterAdmin) return false;
+  if (input.targetIsMasterAdmin) {
+    return (
+      input.actorIsMasterAdmin &&
+      input.actorId !== undefined &&
+      input.actorId === input.targetId &&
+      input.requestedRole === "admin"
+    );
+  }
   if (!input.actorIsMasterAdmin && input.targetRole === "admin") return false;
   if (!input.actorIsMasterAdmin && input.requestedRole === "admin") return false;
   return true;

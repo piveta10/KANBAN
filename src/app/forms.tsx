@@ -556,7 +556,10 @@ export function UserEditForm({
   isMasterAdmin: boolean;
 }) {
   const [role, setRole] = useState(user.role);
-  if (user.isMasterAdmin || (user.role === "admin" && !isMasterAdmin)) {
+  if (
+    (user.isMasterAdmin && !isMasterAdmin) ||
+    (user.role === "admin" && !isMasterAdmin)
+  ) {
     return (
       <div className="admin-row">
         <div>
@@ -585,43 +588,51 @@ export function UserEditForm({
             <input name="fibra" defaultValue={user.fibra} inputMode="numeric" pattern="[0-9]{4,30}" required />
           </div>
           <div>
-            <div className="role-field">
-              <span className="field-label">Função da conta</span>
-              <div className="role-options">
-                <label className="role-option">
-                  <input
-                    type="radio"
-                    name="role"
-                    value="motorista"
-                    checked={role === "motorista"}
-                    onChange={() => setRole("motorista")}
-                  />
-                  Motorista
-                </label>
-                <label className="role-option">
-                  <input
-                    type="radio"
-                    name="role"
-                    value="estagiario"
-                    checked={role === "estagiario"}
-                    onChange={() => setRole("estagiario")}
-                  />
-                  Estagiário
-                </label>
-                {isMasterAdmin && (
+            {user.isMasterAdmin ? (
+              <div className="role-field">
+                <span className="field-label">Função da conta</span>
+                <p className="hint">Admin mestre — função protegida</p>
+                <input type="hidden" name="role" value="admin" />
+              </div>
+            ) : (
+              <div className="role-field">
+                <span className="field-label">Função da conta</span>
+                <div className="role-options">
                   <label className="role-option">
                     <input
                       type="radio"
                       name="role"
-                      value="admin"
-                      checked={role === "admin"}
-                      onChange={() => setRole("admin")}
+                      value="motorista"
+                      checked={role === "motorista"}
+                      onChange={() => setRole("motorista")}
                     />
-                    Administrador
+                    Motorista
                   </label>
-                )}
+                  <label className="role-option">
+                    <input
+                      type="radio"
+                      name="role"
+                      value="estagiario"
+                      checked={role === "estagiario"}
+                      onChange={() => setRole("estagiario")}
+                    />
+                    Estagiário
+                  </label>
+                  {isMasterAdmin && (
+                    <label className="role-option">
+                      <input
+                        type="radio"
+                        name="role"
+                        value="admin"
+                        checked={role === "admin"}
+                        onChange={() => setRole("admin")}
+                      />
+                      Administrador
+                    </label>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
         {role !== "admin" && (
@@ -649,24 +660,30 @@ export function UserEditForm({
           <button className="btn small" type="submit">Salvar alterações</button>
         </div>
       </form>
-      <div className="form-actions">
-        <form action={toggleUserActiveAction}>
-          <input type="hidden" name="userId" value={user.id} />
-          <input type="hidden" name="adminSection" value="users" />
-          <button className="btn secondary small" type="submit">
-            {user.active ? "Desativar conta" : "Reativar conta"}
-          </button>
-        </form>
-        <form action={resetUserPasswordAction}>
-          <input type="hidden" name="userId" value={user.id} />
-          <input type="hidden" name="adminSection" value="users" />
-          <button className="btn secondary small" type="submit">Redefinir senha para Fibra</button>
-        </form>
-        {user.forcePasswordChange && (
-          <span className="hint">Troca de senha pendente</span>
-        )}
-        <p className="hint">A redefinição restaura a senha para a Fibra e exige uma nova senha no próximo acesso.</p>
-      </div>
+      {user.isMasterAdmin ? (
+        <p className="hint">
+          A conta mestre não pode ser desativada nem ter a função alterada. Para trocar sua senha, use Meu perfil.
+        </p>
+      ) : (
+        <div className="form-actions">
+          <form action={toggleUserActiveAction}>
+            <input type="hidden" name="userId" value={user.id} />
+            <input type="hidden" name="adminSection" value="users" />
+            <button className="btn secondary small" type="submit">
+              {user.active ? "Desativar conta" : "Reativar conta"}
+            </button>
+          </form>
+          <form action={resetUserPasswordAction}>
+            <input type="hidden" name="userId" value={user.id} />
+            <input type="hidden" name="adminSection" value="users" />
+            <button className="btn secondary small" type="submit">Redefinir senha para Fibra</button>
+          </form>
+          {user.forcePasswordChange && (
+            <span className="hint">Troca de senha pendente</span>
+          )}
+          <p className="hint">A redefinição restaura a senha para a Fibra e exige uma nova senha no próximo acesso.</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -746,8 +763,9 @@ export function UserDirectory({
                 : user.role === "motorista"
                   ? "Motorista"
                   : "Estagiário";
-            const canEdit =
-              !user.isMasterAdmin && (user.role !== "admin" || isMasterAdmin);
+            const canEdit = user.isMasterAdmin
+              ? isMasterAdmin
+              : user.role !== "admin" || isMasterAdmin;
             return (
               <li className="account-list-row" key={user.id}>
                 <div className="account-list-info">

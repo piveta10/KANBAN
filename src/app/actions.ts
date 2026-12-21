@@ -277,7 +277,9 @@ export async function updateUserAction(formData: FormData): Promise<void> {
     !target ||
     !canManageUserAccount({
       actorIsMasterAdmin: admin.isMasterAdmin,
+      actorId: admin.id,
       targetIsMasterAdmin: target.isMasterAdmin,
+      targetId: target.id,
       targetRole: target.role,
       requestedRole: parsed.data.role,
     })

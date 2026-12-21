@@ -27,7 +27,7 @@ describe("plantão de Joinville", () => {
 });
 
 describe("unidades vinculadas a contas", () => {
-  it("reserva promoção a Admin ao mestre e protege a conta mestre", () => {
+  it("reserva promoção a Admin ao mestre e protege a função mestre", () => {
     expect(
       canManageUserAccount({
         actorIsMasterAdmin: false,
@@ -66,6 +66,26 @@ describe("unidades vinculadas a contas", () => {
         targetIsMasterAdmin: true,
         targetRole: "admin",
         requestedRole: "motorista",
+      }),
+    ).toBe(false);
+    expect(
+      canManageUserAccount({
+        actorIsMasterAdmin: true,
+        actorId: "master",
+        targetIsMasterAdmin: true,
+        targetId: "master",
+        targetRole: "admin",
+        requestedRole: "admin",
+      }),
+    ).toBe(true);
+    expect(
+      canManageUserAccount({
+        actorIsMasterAdmin: true,
+        actorId: "master",
+        targetIsMasterAdmin: true,
+        targetId: "another-user",
+        targetRole: "admin",
+        requestedRole: "admin",
       }),
     ).toBe(false);
   });
