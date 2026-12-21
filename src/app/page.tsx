@@ -226,9 +226,11 @@ type AdminSection = "overview" | "users" | "fleet" | "history";
 async function AdminPanel({
   filters,
   section,
+  isMasterAdmin,
 }: {
   filters: HistoryFilters;
   section: AdminSection;
+  isMasterAdmin: boolean;
 }) {
   const [unitList, fleet, board] = await Promise.all([
     getUnits(),
@@ -314,11 +316,17 @@ async function AdminPanel({
         <>
           <CreateUserForm units={unitList} />
           <section className="card">
-            <h2>Motoristas e estagiários</h2>
-            <p className="hint">Edite nome, Fibra e unidades vinculadas. Para recuperar acesso, redefina a senha para a Fibra; a pessoa deverá criar uma nova senha no próximo login.</p>
+            <h2>Contas cadastradas</h2>
+            <p className="hint">
+              Edite nome, Fibra e unidades vinculadas. Para recuperar acesso, redefina a senha para a Fibra; a pessoa deverá criar uma nova senha no próximo login.
+              {isMasterAdmin
+                ? " Como Admin mestre, você também pode conceder ou retirar o perfil Administrador."
+                : " Somente o Admin mestre pode conceder ou retirar o perfil Administrador."}
+            </p>
             <UserDirectory
-              users={accountList.filter((account) => account.role !== "admin")}
+              users={accountList}
               units={unitList}
+              isMasterAdmin={isMasterAdmin}
             />
           </section>
         </>
@@ -523,7 +531,7 @@ export default async function Home({
           </div>
           <div className="top-user">
             <b>{user.name}</b>
-            <span>{user.role === "admin" ? "Administrador" : user.role === "motorista" ? "Motorista" : "Estagiário"}</span>
+            <span>{user.isMasterAdmin ? "Administrador mestre" : user.role === "admin" ? "Administrador" : user.role === "motorista" ? "Motorista" : "Estagiário"}</span>
           </div>
         </div>
       </header>
@@ -659,7 +667,11 @@ export default async function Home({
         )}
 
         {tab === "admin" && isAdmin && (
-          <AdminPanel filters={adminFilters} section={adminSection} />
+          <AdminPanel
+            filters={adminFilters}
+            section={adminSection}
+            isMasterAdmin={user.isMasterAdmin}
+          />
         )}
 
         {tab === "perfil" && (
@@ -668,7 +680,7 @@ export default async function Home({
             <section className="card">
               <p><b>{user.name}</b></p>
               <p className="muted">
-                Fibra {user.fibra} · {user.role === "admin" ? "Administrador" : user.role === "motorista" ? "Motorista" : "Estagiário"}
+                Fibra {user.fibra} · {user.isMasterAdmin ? "Administrador mestre" : user.role === "admin" ? "Administrador" : user.role === "motorista" ? "Motorista" : "Estagiário"}
                 {canOperateVtr ? ` · ${unitSummary}` : ""}
               </p>
               <PasswordChangeForm isForced={false} />

@@ -43,6 +43,7 @@ export const users = pgTable(
     passwordHash: text("password_hash").notNull(),
     role: userRole("role").notNull(),
     unitNumber: integer("unit_number").references(() => units.number),
+    isMasterAdmin: boolean("is_master_admin").notNull().default(false),
     active: boolean("active").notNull().default(true),
     forcePasswordChange: boolean("force_password_change")
       .notNull()
@@ -57,6 +58,9 @@ export const users = pgTable(
       table.role,
       table.active,
     ),
+    uniqueIndex("users_single_master_admin_idx")
+      .on(table.isMasterAdmin)
+      .where(sql`${table.isMasterAdmin} = true`),
     check(
       "users_unit_required_for_non_admin",
       sql`(${table.role} = 'admin' AND ${table.unitNumber} IS NULL) OR (${table.role} <> 'admin' AND ${table.unitNumber} IS NOT NULL)`,

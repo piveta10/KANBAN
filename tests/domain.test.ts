@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canManageUserAccount,
   calculateFuelMetrics,
   calculateReviewKm,
   getOperationalUnitNumbers,
@@ -26,6 +27,49 @@ describe("plantão de Joinville", () => {
 });
 
 describe("unidades vinculadas a contas", () => {
+  it("reserva promoção a Admin ao mestre e protege a conta mestre", () => {
+    expect(
+      canManageUserAccount({
+        actorIsMasterAdmin: false,
+        targetIsMasterAdmin: false,
+        targetRole: "motorista",
+        requestedRole: "admin",
+      }),
+    ).toBe(false);
+    expect(
+      canManageUserAccount({
+        actorIsMasterAdmin: true,
+        targetIsMasterAdmin: false,
+        targetRole: "motorista",
+        requestedRole: "admin",
+      }),
+    ).toBe(true);
+    expect(
+      canManageUserAccount({
+        actorIsMasterAdmin: false,
+        targetIsMasterAdmin: false,
+        targetRole: "admin",
+        requestedRole: "motorista",
+      }),
+    ).toBe(false);
+    expect(
+      canManageUserAccount({
+        actorIsMasterAdmin: true,
+        targetIsMasterAdmin: false,
+        targetRole: "admin",
+        requestedRole: "motorista",
+      }),
+    ).toBe(true);
+    expect(
+      canManageUserAccount({
+        actorIsMasterAdmin: true,
+        targetIsMasterAdmin: true,
+        targetRole: "admin",
+        requestedRole: "motorista",
+      }),
+    ).toBe(false);
+  });
+
   it("permite ao Admin operar em todas as unidades", () => {
     expect(
       getOperationalUnitNumbers("admin", [1, 2, 3], [], null),

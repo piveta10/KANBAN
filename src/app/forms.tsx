@@ -541,6 +541,7 @@ type AdminAccount = {
   unitNumber: number | null;
   unitNumbers: number[];
   unitName: string | null;
+  isMasterAdmin: boolean;
   active: boolean;
   forcePasswordChange: boolean;
 };
@@ -548,14 +549,24 @@ type AdminAccount = {
 export function UserEditForm({
   user,
   units,
+  isMasterAdmin,
 }: {
   user: AdminAccount;
   units: Array<{ number: number; name: string }>;
+  isMasterAdmin: boolean;
 }) {
-  if (user.role === "admin") {
+  const [role, setRole] = useState(user.role);
+  if (user.isMasterAdmin || (user.role === "admin" && !isMasterAdmin)) {
     return (
       <div className="admin-row">
-        <div><b>{user.name}</b><span>Fibra {user.fibra} · Administrador · {user.active ? "Ativo" : "Inativo"}</span></div>
+        <div>
+          <b>{user.name}</b>
+          <span>
+            Fibra {user.fibra} · {user.isMasterAdmin ? "Admin mestre" : "Administrador"}
+            {" · "}{user.active ? "Ativo" : "Inativo"}
+            {user.isMasterAdmin ? " · Conta protegida" : " · Apenas o mestre pode editar"}
+          </span>
+        </div>
       </div>
     );
   }
@@ -575,42 +586,65 @@ export function UserEditForm({
           </div>
           <div>
             <div className="role-field">
-              <span className="field-label">É estagiário?</span>
+              <span className="field-label">Função da conta</span>
               <div className="role-options">
                 <label className="role-option">
                   <input
                     type="radio"
                     name="role"
                     value="motorista"
-                    defaultChecked={user.role === "motorista"}
+                    checked={role === "motorista"}
+                    onChange={() => setRole("motorista")}
                   />
-                  Não — Motorista
+                  Motorista
                 </label>
                 <label className="role-option">
                   <input
                     type="radio"
                     name="role"
                     value="estagiario"
-                    defaultChecked={user.role === "estagiario"}
+                    checked={role === "estagiario"}
+                    onChange={() => setRole("estagiario")}
                   />
-                  Sim — Estagiário
+                  Estagiário
                 </label>
+                {isMasterAdmin && (
+                  <label className="role-option">
+                    <input
+                      type="radio"
+                      name="role"
+                      value="admin"
+                      checked={role === "admin"}
+                      onChange={() => setRole("admin")}
+                    />
+                    Administrador
+                  </label>
+                )}
               </div>
             </div>
           </div>
         </div>
-        <UnitSelection
-          units={units}
-          selectedUnitNumbers={
-            user.unitNumbers.length
-              ? user.unitNumbers
-              : user.unitNumber === null
-                ? [1]
-                : [user.unitNumber]
-          }
-          idPrefix={`editUserUnit-${user.id}`}
-        />
-        <p className="hint">Motorista pode ter mais de uma unidade. Estagiário deve ter apenas uma.</p>
+        {role !== "admin" && (
+          <>
+            <UnitSelection
+              units={units}
+              selectedUnitNumbers={
+                user.unitNumbers.length
+                  ? user.unitNumbers
+                  : user.role === "admin"
+                    ? []
+                    : user.unitNumber === null
+                      ? [1]
+                      : [user.unitNumber]
+              }
+              idPrefix={`editUserUnit-${user.id}`}
+            />
+            <p className="hint">Motorista pode ter mais de uma unidade. Estagiário deve ter apenas uma.</p>
+          </>
+        )}
+        {role === "admin" && (
+          <p className="hint">Administradores têm acesso a todas as unidades. Somente o Admin mestre pode conceder essa função.</p>
+        )}
         <div className="form-actions">
           <button className="btn small" type="submit">Salvar alterações</button>
         </div>
@@ -640,9 +674,11 @@ export function UserEditForm({
 export function UserDirectory({
   users,
   units,
+  isMasterAdmin,
 }: {
   users: AdminAccount[];
   units: Array<{ number: number; name: string }>;
+  isMasterAdmin: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
@@ -702,25 +738,39 @@ export function UserDirectory({
               .filter(Boolean)
               .join(", ");
             const isEditing = user.id === editingUserId;
+            const roleName =
+              user.role === "admin"
+                ? user.isMasterAdmin
+                  ? "Admin mestre"
+                  : "Administrador"
+                : user.role === "motorista"
+                  ? "Motorista"
+                  : "Estagiário";
+            const canEdit =
+              !user.isMasterAdmin && (user.role !== "admin" || isMasterAdmin);
             return (
               <li className="account-list-row" key={user.id}>
                 <div className="account-list-info">
                   <b>{user.name}</b>
                   <span>
-                    Fibra {user.fibra} · {user.role === "motorista" ? "Motorista" : "Estagiário"}
+                    Fibra {user.fibra} · {roleName}
                     {" · "}{assignedUnits || "Sem unidade"}
                     {" · "}{user.active ? "Ativo" : "Inativo"}
                   </span>
                 </div>
-                <button
-                  className="btn secondary small"
-                  type="button"
-                  onClick={() => setEditingUserId(isEditing ? null : user.id)}
-                  aria-expanded={isEditing}
-                  aria-controls={isEditing ? "account-editor" : undefined}
-                >
-                  {isEditing ? "Fechar" : "Editar"}
-                </button>
+                {canEdit ? (
+                  <button
+                    className="btn secondary small"
+                    type="button"
+                    onClick={() => setEditingUserId(isEditing ? null : user.id)}
+                    aria-expanded={isEditing}
+                    aria-controls={isEditing ? "account-editor" : undefined}
+                  >
+                    {isEditing ? "Fechar" : "Editar"}
+                  </button>
+                ) : (
+                  <span className="unit-pill">{user.isMasterAdmin ? "Mestre" : "Admin"}</span>
+                )}
               </li>
             );
           })}
@@ -759,7 +809,12 @@ export function UserDirectory({
               Fechar
             </button>
           </div>
-          <UserEditForm user={editingUser} units={units} />
+          <UserEditForm
+            key={editingUser.id}
+            user={editingUser}
+            units={units}
+            isMasterAdmin={isMasterAdmin}
+          />
         </div>
       )}
     </div>

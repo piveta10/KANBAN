@@ -17,6 +17,7 @@ export type SafeUser = Pick<
   | "fibra"
   | "role"
   | "unitNumber"
+  | "isMasterAdmin"
   | "active"
   | "forcePasswordChange"
 >;
@@ -54,6 +55,7 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
     fibra: user.fibra,
     role: user.role,
     unitNumber: user.unitNumber,
+    isMasterAdmin: user.isMasterAdmin,
     active: user.active,
     forcePasswordChange: user.forcePasswordChange,
   };

@@ -33,6 +33,18 @@ export function getOperationalUnitNumbers(
   return primaryUnitNumber === null ? [] : [primaryUnitNumber];
 }
 
+export function canManageUserAccount(input: {
+  actorIsMasterAdmin: boolean;
+  targetIsMasterAdmin: boolean;
+  targetRole: "admin" | "motorista" | "estagiario";
+  requestedRole?: "admin" | "motorista" | "estagiario";
+}): boolean {
+  if (input.targetIsMasterAdmin) return false;
+  if (!input.actorIsMasterAdmin && input.targetRole === "admin") return false;
+  if (!input.actorIsMasterAdmin && input.requestedRole === "admin") return false;
+  return true;
+}
+
 export function normalizeUserUnitNumbers(
   role: "motorista" | "estagiario",
   unitNumbers: number[],

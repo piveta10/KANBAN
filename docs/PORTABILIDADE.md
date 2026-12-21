@@ -16,6 +16,8 @@ Este documento registra o comportamento e as decisões técnicas da aplicação 
 - Fibra é identificador único; login aceita Fibra numérica e senha com mínimo de quatro caracteres.
 - Senhas são armazenadas com bcrypt. Sessões usam token aleatório, guardam apenas o hash no banco e são entregues em cookie `HttpOnly`.
 - O Admin cadastra motoristas e estagiários. A senha temporária é a Fibra e a troca é obrigatória.
+- Há exatamente um Admin mestre, identificado por `users.is_master_admin`. Em uma instalação existente, a migração marca como mestre o Admin com menor `created_at` (desempate pelo identificador); em uma instalação nova, o bootstrap cria o primeiro Admin já como mestre. Uma restrição única parcial impede mais de um mestre.
+- Somente o Admin mestre pode promover uma conta existente a Admin ou retirar esse perfil. Outros Admins podem administrar cadastros de motoristas/estagiários, mas não editar contas Admin nem conceder esse perfil. A conta mestre não pode ser editada, redefinida ou desativada pelo gerenciamento de contas. Ao alterar o perfil de uma conta, suas sessões são invalidadas.
 - A conta Admin também pode registrar revisões e abastecimentos em qualquer unidade; os registros identificam a conta Admin como responsável e os recursos administrativos permanecem disponíveis.
 - No painel Admin, os indicadores da frota permanecem visíveis enquanto usuários, frota e históricos são organizados em submenus. As listas de usuários e VTRs são pesquisáveis e paginadas para 25 itens por página. O Admin pode editar nome, Fibra e unidades de contas de motorista/estagiário; a redefinição de senha restaura a senha para a Fibra e exige troca no próximo acesso.
 - Motoristas podem pertencer a uma ou mais das dez unidades; estagiários pertencem a exatamente uma. Não há cadastro de novas unidades.
@@ -56,7 +58,7 @@ Este documento registra o comportamento e as decisões técnicas da aplicação 
 | Tabela | Responsabilidade / campos essenciais |
 |---|---|
 | `units` | Dez unidades fixas: `number` e `name`. |
-| `users` | Nome, Fibra única, hash da senha, perfil (`admin`, `motorista`, `estagiario`), unidade principal, ativo e troca obrigatória da senha. Admin não tem unidade própria, mas pode operar em todas; contas de motorista/estagiário mantêm uma unidade principal compatível com dados antigos. |
+| `users` | Nome, Fibra única, hash da senha, perfil (`admin`, `motorista`, `estagiario`), `is_master_admin`, unidade principal, ativo e troca obrigatória da senha. `is_master_admin` é verdadeiro em no máximo uma conta Admin; Admin não tem unidade própria, mas pode operar em todas; contas de motorista/estagiário mantêm uma unidade principal compatível com dados antigos. |
 | `user_units` | Vínculos de acesso por usuário e unidade, com chave única composta. A migração inicializa os vínculos existentes a partir de `users.unit_number`; motorista pode ter vários, estagiário exatamente um. |
 | `sessions` | Hash único do token, usuário, expiração e criação; nunca persistir o token em claro. |
 | `vehicles` | Unidade, nome único dentro da unidade, combustível, limite de abastecimento, manutenção, ativo e timestamps. |
@@ -73,7 +75,7 @@ Valores monetários são inteiros em centavos; litros são inteiros em milésimo
 1. Recriar as tabelas, chaves estrangeiras, índices e unicidades acima; importar somente cadastros oficiais autorizados na implantação real.
 2. Preservar campos e semântica de cada registro; usar transações para gravar leitura + revisão + checklist, ou leitura + abastecimento. Bloquear a linha da VTR durante validação do KM para evitar gravações concorrentes inconsistentes.
 3. Implementar autenticação com `password_hash`/`password_verify`, sessões seguras no servidor e cookies `HttpOnly`, `Secure` em HTTPS e `SameSite`; nunca portar os hashes de sessão do protótipo como tokens em claro.
-4. Reproduzir verificações de perfil, unidades atribuídas, estado ativo e associação motorista/estagiário na mesma unidade da VTR no servidor, não só na interface.
+4. Reproduzir verificações de perfil, unidades atribuídas, estado ativo e associação motorista/estagiário na mesma unidade da VTR no servidor, não só na interface. Preservar a autorização exclusiva do Admin mestre para conceder/remover perfil Admin e a proteção da própria conta mestre; no MySQL, impor unicidade do mestre com uma coluna gerada/índice único ou mecanismo equivalente.
 5. Reimplementar o cálculo do plantão e as regras de KM/ARLA/combustível em funções de domínio independentes da interface; cobrir as fronteiras de 06:30 e 18:30 e os limites de 300, 100 e 200 km com testes.
 6. Manter a mensagem snapshot junto ao registro e fazer a ação de WhatsApp somente abrir a URL com o texto escapado; não inserir registro na ação de recriação.
 7. Validar o comportamento com o usuário na versão Neon antes de integrar a Escala. Definir separadamente o mapeamento oficial de Fibra, unidades, permissões e possíveis registros já existentes.

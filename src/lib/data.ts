@@ -350,6 +350,7 @@ export async function getUsersForAdmin() {
       role: users.role,
       unitNumber: users.unitNumber,
       unitName: units.name,
+      isMasterAdmin: users.isMasterAdmin,
       active: users.active,
       forcePasswordChange: users.forcePasswordChange,
     })

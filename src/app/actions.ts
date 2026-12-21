@@ -17,6 +17,7 @@ import { getDatabase } from "@/lib/db";
 import {
   calculateFuelMetrics,
   calculateReviewKm,
+  canManageUserAccount,
   DomainError,
   getOperationalUnitNumbers,
   getShiftWindow,
@@ -167,11 +168,19 @@ export async function changePasswordAction(
   redirect("/?tab=kanban&notice=password-changed");
 }
 
-const accountInput = z.object({
+const accountFields = z.object({
   name: z.string().trim().min(2).max(140),
   fibra: z.string().regex(/^\d{4,30}$/),
+});
+
+const createAccountInput = accountFields.extend({
   role: z.enum(["motorista", "estagiario"]),
   unitNumbers: z.array(z.coerce.number().int().min(1).max(10)).min(1).max(10),
+});
+
+const updateAccountInput = accountFields.extend({
+  role: z.enum(["admin", "motorista", "estagiario"]),
+  unitNumbers: z.array(z.coerce.number().int().min(1).max(10)).max(10),
 });
 
 function getAccountUnitNumbers(
@@ -188,7 +197,7 @@ function getAccountUnitNumbers(
 
 export async function createUserAction(formData: FormData): Promise<void> {
   await requireAdmin();
-  const parsed = accountInput.safeParse({
+  const parsed = createAccountInput.safeParse({
     name: field(formData, "name"),
     fibra: field(formData, "fibra"),
     role: field(formData, "role"),
@@ -243,9 +252,9 @@ export async function createUserAction(formData: FormData): Promise<void> {
 }
 
 export async function updateUserAction(formData: FormData): Promise<void> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const id = field(formData, "userId");
-  const parsed = accountInput.safeParse({
+  const parsed = updateAccountInput.safeParse({
     name: field(formData, "name"),
     fibra: field(formData, "fibra"),
     role: field(formData, "role"),
@@ -254,20 +263,31 @@ export async function updateUserAction(formData: FormData): Promise<void> {
   if (!z.string().uuid().safeParse(id).success || !parsed.success) {
     errorRedirect("admin", "user-invalid");
   }
-  const unitNumbers = getAccountUnitNumbers(
-    parsed.data.role,
-    parsed.data.unitNumbers,
-  );
-
   const db = getDatabase();
   const [target] = await db
-    .select({ id: users.id, role: users.role })
+    .select({
+      id: users.id,
+      role: users.role,
+      isMasterAdmin: users.isMasterAdmin,
+    })
     .from(users)
     .where(eq(users.id, id))
     .limit(1);
-  if (!target || target.role === "admin") {
+  if (
+    !target ||
+    !canManageUserAccount({
+      actorIsMasterAdmin: admin.isMasterAdmin,
+      targetIsMasterAdmin: target.isMasterAdmin,
+      targetRole: target.role,
+      requestedRole: parsed.data.role,
+    })
+  ) {
     errorRedirect("admin", "user-not-editable");
   }
+  const unitNumbers =
+    parsed.data.role === "admin"
+      ? []
+      : getAccountUnitNumbers(parsed.data.role, parsed.data.unitNumbers);
   const [duplicate] = await db
     .select({ id: users.id })
     .from(users)
@@ -280,10 +300,12 @@ export async function updateUserAction(formData: FormData): Promise<void> {
     .limit(1);
   if (fiberOwner && !duplicate) errorRedirect("admin", "fibra-in-use");
 
-  const validUnits = await db
-    .select({ number: units.number })
-    .from(units)
-    .where(inArray(units.number, unitNumbers));
+  const validUnits = unitNumbers.length
+    ? await db
+        .select({ number: units.number })
+        .from(units)
+        .where(inArray(units.number, unitNumbers))
+    : [];
   if (validUnits.length !== unitNumbers.length) {
     errorRedirect("admin", "unit-invalid");
   }
@@ -295,17 +317,22 @@ export async function updateUserAction(formData: FormData): Promise<void> {
         name: parsed.data.name,
         fibra: parsed.data.fibra,
         role: parsed.data.role,
-        unitNumber: unitNumbers[0],
+        unitNumber: unitNumbers[0] ?? null,
       })
       .where(eq(users.id, id));
     await tx.delete(userUnits).where(eq(userUnits.userId, id));
-    await tx.insert(userUnits).values(
-      unitNumbers.map((unitNumber) => ({
-        userId: id,
-        unitNumber,
-      })),
-    );
+    if (unitNumbers.length) {
+      await tx.insert(userUnits).values(
+        unitNumbers.map((unitNumber) => ({
+          userId: id,
+          unitNumber,
+        })),
+      );
+    }
   });
+  if (target.role !== parsed.data.role) {
+    await db.delete(sessions).where(eq(sessions.userId, id));
+  }
   revalidatePath("/");
   adminReturnPath(formData, "user-updated");
 }
@@ -313,17 +340,29 @@ export async function updateUserAction(formData: FormData): Promise<void> {
 export async function toggleUserActiveAction(
   formData: FormData,
 ): Promise<void> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const id = field(formData, "userId");
   if (!z.string().uuid().safeParse(id).success) {
     errorRedirect("admin", "user-invalid");
   }
   const [target] = await getDatabase()
-    .select({ id: users.id, role: users.role, active: users.active })
+    .select({
+      id: users.id,
+      role: users.role,
+      isMasterAdmin: users.isMasterAdmin,
+      active: users.active,
+    })
     .from(users)
     .where(eq(users.id, id))
     .limit(1);
-  if (!target || target.role === "admin") {
+  if (
+    !target ||
+    !canManageUserAccount({
+      actorIsMasterAdmin: admin.isMasterAdmin,
+      targetIsMasterAdmin: target.isMasterAdmin,
+      targetRole: target.role,
+    })
+  ) {
     errorRedirect("admin", "user-not-editable");
   }
   await getDatabase()
@@ -340,17 +379,29 @@ export async function toggleUserActiveAction(
 export async function resetUserPasswordAction(
   formData: FormData,
 ): Promise<void> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const id = field(formData, "userId");
   if (!z.string().uuid().safeParse(id).success) {
     errorRedirect("admin", "user-invalid");
   }
   const [target] = await getDatabase()
-    .select({ id: users.id, fibra: users.fibra, role: users.role })
+    .select({
+      id: users.id,
+      fibra: users.fibra,
+      role: users.role,
+      isMasterAdmin: users.isMasterAdmin,
+    })
     .from(users)
     .where(eq(users.id, id))
     .limit(1);
-  if (!target || target.role === "admin") {
+  if (
+    !target ||
+    !canManageUserAccount({
+      actorIsMasterAdmin: admin.isMasterAdmin,
+      targetIsMasterAdmin: target.isMasterAdmin,
+      targetRole: target.role,
+    })
+  ) {
     errorRedirect("admin", "user-not-editable");
   }
   await getDatabase()

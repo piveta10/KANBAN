@@ -56,6 +56,7 @@ export async function bootstrapTestDatabase(): Promise<void> {
     passwordHash: await hashPassword(password),
     role: "admin",
     unitNumber: null,
+    isMasterAdmin: true,
     forcePasswordChange: true,
   });
 }
