@@ -160,6 +160,11 @@ button { cursor: pointer; }
 .unit-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .form .unit-option { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--text-2); font-size: 12px; }
 .form .unit-option input { width: 16px; min-height: 16px; flex: none; margin: 0; padding: 0; accent-color: var(--red); }
+.role-selector { min-width: 0; margin: 10px 0 0; border: 1px solid var(--line-2); border-radius: 10px; padding: 9px; }
+.role-selector legend { padding: 0 4px; color: var(--text-2); font-size: 12px; }
+.role-options { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.form .role-option { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--text-2); font-size: 12px; }
+.form .role-option input { width: 16px; height: 16px; min-height: 16px; flex: none; margin: 0; padding: 0; accent-color: var(--red); }
 .check-grid { display: grid; grid-template-columns: 1fr; gap: 7px; }
 .check-item { border: 1px solid var(--line-2); border-radius: 10px; padding: 9px; background: #0b0d11; }
 .check-item strong { display: block; margin-bottom: 5px; font-size: 12px; }

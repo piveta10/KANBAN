@@ -505,11 +505,19 @@ export function CreateUserForm({
           />
         </div>
         <div>
-          <label className="field-label" htmlFor="newUserRole">Perfil</label>
-          <select id="newUserRole" name="role" defaultValue="motorista">
-            <option value="motorista">Motorista</option>
-            <option value="estagiario">Estagiário</option>
-          </select>
+          <fieldset className="role-selector">
+            <legend>É estagiário?</legend>
+            <div className="role-options">
+              <label className="role-option">
+                <input type="radio" name="role" value="motorista" defaultChecked />
+                Não — Motorista
+              </label>
+              <label className="role-option">
+                <input type="radio" name="role" value="estagiario" />
+                Sim — Estagiário
+              </label>
+            </div>
+          </fieldset>
         </div>
       </div>
       <UnitSelection
@@ -566,11 +574,29 @@ export function UserEditForm({
             <input name="fibra" defaultValue={user.fibra} inputMode="numeric" pattern="[0-9]{4,30}" required />
           </div>
           <div>
-            <label className="field-label">Perfil</label>
-            <select name="role" defaultValue={user.role}>
-              <option value="motorista">Motorista</option>
-              <option value="estagiario">Estagiário</option>
-            </select>
+            <fieldset className="role-selector">
+              <legend>É estagiário?</legend>
+              <div className="role-options">
+                <label className="role-option">
+                  <input
+                    type="radio"
+                    name="role"
+                    value="motorista"
+                    defaultChecked={user.role === "motorista"}
+                  />
+                  Não — Motorista
+                </label>
+                <label className="role-option">
+                  <input
+                    type="radio"
+                    name="role"
+                    value="estagiario"
+                    defaultChecked={user.role === "estagiario"}
+                  />
+                  Sim — Estagiário
+                </label>
+              </div>
+            </fieldset>
           </div>
         </div>
         <UnitSelection
