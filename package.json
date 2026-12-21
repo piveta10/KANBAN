@@ -9,7 +9,7 @@
     "vercel-build": "npm run db:migrate && npm run db:seed && next build",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed": "tsx src/scripts/seed.ts",
+    "db:seed": "node --conditions=react-server --import tsx src/scripts/seed.ts",
     "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
@@ -23,6 +23,7 @@
     "postgres": "^4.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
